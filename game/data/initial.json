@@ -118,6 +118,20 @@
       "kind": "facility",
       "wave": 18,
       "cost": 2500
+    },
+    {
+      "id": "CHR011",
+      "name": "御劍師",
+      "kind": "character",
+      "wave": 50,
+      "cost": 6500
+    },
+    {
+      "id": "FAC09",
+      "name": "封印陣",
+      "kind": "facility",
+      "wave": 30,
+      "cost": 5500
     }
   ],
   "slots": [
