@@ -1,0 +1,17 @@
+:root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #111521; color: #eff3ff; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+main { width: min(100%, 880px); margin-inline: auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-bottom: 8px; }
+h1, p { margin: 0; }
+h1 { font-size: 1.3rem; }
+header p, .rotate { color: #b9c6e1; }
+.rotate { display: none; margin-bottom: 6px; }
+#field { display: block; width: 100%; max-width: 100%; aspect-ratio: 4 / 1; background: #1c2841; border-radius: 8px; touch-action: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+button { font: inherit; font-weight: 650; min-height: 44px; padding: 6px 12px; border: 1px solid #667baa; border-radius: 8px; background: #263857; color: #fff; }
+button:disabled { opacity: .55; }
+button:focus-visible { outline: 3px solid #f3cf6c; }
+ul { padding-inline-start: 1.25em; margin: 8px 0 0; overflow-wrap: anywhere; font-size: .9rem; }
+@media (orientation: portrait) { .rotate { display: block; } #field { aspect-ratio: 16 / 7; } }
+@media (orientation: landscape) and (max-height: 450px) { #field { width: 100%; max-height: 32vh; aspect-ratio: auto; height: 32vh; } }

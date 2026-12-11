@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>無限城堡｜V0.0.1 環境測試</title>
+  <link rel="stylesheet" href="./css/main.css">
+</head>
+<body>
+  <main>
+    <header><h1>無限城堡</h1><p>V0.0.1 · 開發環境測試</p></header>
+    <p class="rotate">建議將 iPhone 橫過來測試；直向也可操作。</p>
+    <canvas id="field" aria-label="測試畫布：點按或拖曳可移動圓點"></canvas>
+    <div class="controls">
+      <button id="save" disabled>寫入測試紀錄</button>
+      <button id="load" disabled>讀取測試紀錄</button>
+    </div>
+    <ul aria-live="polite" aria-atomic="false">
+      <li id="module">ES Modules：尚未載入。如持續出現，請使用網站連結開啟，不要直接開啟 ZIP 裡的 HTML。</li>
+      <li id="canvas">Canvas：等待初始化</li>
+      <li id="pointer">觸控：在畫布點按或拖曳圓點</li>
+      <li id="storage">IndexedDB：等待測試</li>
+    </ul>
+    <noscript>請啟用 JavaScript 後重新載入。</noscript>
+  </main>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
