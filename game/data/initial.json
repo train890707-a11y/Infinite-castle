@@ -242,6 +242,13 @@
       "wave": 450,
       "cost": 0,
       "challenge": "玄武試煉"
+    },
+    {
+      "id": "CHR024",
+      "name": "召喚師",
+      "kind": "character",
+      "wave": 110,
+      "cost": 30000
     }
   ],
   "slots": [
