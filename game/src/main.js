@@ -1,13 +1,15 @@
-import {createController} from './core/controller.js?v=0131';
-import {numbers} from './utils/numbers.js?v=0131';
-import {validate} from './core/validate.js?v=0131';
-import {selfTest} from './utils/self-test.js?v=0131';
-import {schedule,simulation,test} from './battle/spawn.js?v=0131';
-const enemyData=await fetch('./data/enemies.json?v=0131').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
+import {createController} from './core/controller.js?v=0140';
+import {numbers} from './utils/numbers.js?v=0140';
+import {validate} from './core/validate.js?v=0140';
+import {selfTest} from './utils/self-test.js?v=0140';
+import {schedule,simulation,test} from './battle/spawn.js?v=0140';
+import {attacks,attackTest} from './battle/attacks.js?v=0140';
+const enemyData=await fetch('./data/enemies.json?v=0140').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
 const spawnPassed=test(enemyData,schedule,simulation);
+const attackPassed=attackTest(attacks,simulation,schedule,enemyData);
 let demo=null,phase='home',deadline=0,last=0,acc=0,frame=0,pausedFrom='';
 const $=id=>document.getElementById(id);
-const config=await fetch('./data/initial.json?v=0131').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const config=await fetch('./data/initial.json?v=0140').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
 const numeric=numbers();
 validate(config);
 const passed=selfTest(numeric,config,validate);
@@ -29,7 +31,7 @@ function draw(){
  const y=h*(slot.id===3?.38:.62);ctx.fillStyle=u?(u.kind==='facility'?'#e5b75f':'#75b5df'):'#607187';ctx.fillRect(px(slot.x)-8,y-8,16,16);
  ctx.fillStyle='#edf4ff';ctx.font='11px system-ui';ctx.fillText(u?u.name:'空格',px(slot.x),y+20);
  }
- if(demo){const snap=demo.snapshot();for(const e of snap.enemies){const y=h*(.40+(e.id%4)*.10);ctx.fillStyle='#df927b';ctx.beginPath();ctx.arc(px(e.x),y,6,0,Math.PI*2);ctx.fill();}}
+ if(demo){const snap=demo.snapshot();for(const e of snap.enemies){const y=h*(.40+(e.id%4)*.10);ctx.fillStyle='#df927b';ctx.beginPath();ctx.arc(px(e.x),y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#422c2c';ctx.fillRect(px(e.x)-9,y-12,18,3);ctx.fillStyle='#67d391';ctx.fillRect(px(e.x)-9,y-12,18*e.hp/e.maxHp,3);}for(const a of snap.events){const y=h*(.40+(a.id%4)*.10);ctx.strokeStyle='#e5cf83';ctx.beginPath();ctx.moveTo(px(a.x),h*(a.slot===3?.38:.62));ctx.lineTo(px(a.targetX),y);ctx.stroke();ctx.fillStyle='#fff1a8';ctx.fillText(a.damage.toFixed(1),px(a.targetX),y-18);}}
 }
 function act(a){if(phase!=='home')return false;if(!game.dispatch(a)){$('notice').textContent='操作不合法：請先移除重複單位，或確認格位資格。';return false}render();return true}
 function button(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
@@ -37,21 +39,21 @@ function stop(){cancelAnimationFrame(frame);demo=null;phase='home';acc=0;render(
 function start(){if(phase!=='home'||game.snapshot().page!=='home')return;phase='countdown';deadline=performance.now()+3000;last=0;acc=0;render();frame=requestAnimationFrame(tick)}
 function pause(){if(phase!=='running'&&phase!=='countdown')return;pausedFrom=phase;if(phase==='countdown')deadline=Math.max(0,deadline-performance.now());phase='paused';cancelAnimationFrame(frame);render()}
 function resume(){if(phase!=='paused')return;phase=pausedFrom;if(phase==='countdown')deadline=performance.now()+deadline;last=0;render();frame=requestAnimationFrame(tick)}
-function tick(t){if(phase==='countdown'){if(t>=deadline){demo=simulation(schedule(enemyData,1));phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining;draw();if(s.done){phase='finished';render();return}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}
+function tick(t){if(phase==='countdown'){if(t>=deadline){demo=simulation(schedule(enemyData,1),attacks(game.snapshot().placement,config.slots));phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining+'｜擊殺 '+s.kills;draw();if(s.done){phase='finished';render();return}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(phase==='countdown'||phase==='running'))pause()});
 function render(){
  const s=game.snapshot();$('notice').textContent='';$('page').textContent=names[s.page];$('gold').textContent=numeric.format(s.gold);$('wave').textContent=s.wave.toString();
  const p=$('panel');p.replaceChildren();$('nav').hidden=s.page==='deploy';$('nav').style.display=s.page==='deploy'?'none':'flex';
  if(phase!=='home'){
   $('nav').style.display='none';$('page').textContent=phase==='paused'?'暫停':phase==='finished'?'生成測試結束':'生成測試';
-  const status=document.createElement('p');status.id='battleStatus';status.textContent=phase==='finished'?'90秒生成測試完成（不判勝敗、不給獎勵）':phase==='paused'?'已暫停':phase==='countdown'?'準備 3 秒':'敵人進場中';p.append(status);
+  const status=document.createElement('p');status.id='battleStatus';status.textContent=phase==='finished'?'攻擊測試完成（不判勝敗、不給獎勵）':phase==='paused'?'已暫停':phase==='countdown'?'準備 3 秒':'敵人進場中';p.append(status);
   if(phase==='paused')p.append(button('繼續',resume));else if(phase!=='finished')p.append(button('暫停',pause));
   p.append(button(phase==='finished'?'返回戰前':'退出測試',()=>{if(phase==='finished'||confirm('退出本次生成測試？'))stop()}));
   draw();return;
  }
  if(s.page==='home'){
   for(const [mode,label] of [['manual','手動'],['idle','完全放置']]){const b=button(label,()=>act({type:'mode',mode}));b.setAttribute('aria-pressed',String(s.mode===mode));p.append(b)}
-  p.append(button('自動施法（3000金幣）',()=>{},true),button('1×',()=>{},true),button('開始戰鬥（生成測試）',start));
+  p.append(button('自動施法（3000金幣）',()=>{},true),button('1×',()=>{},true),button('開始戰鬥（攻擊測試）',start));
  }else if(s.page==='deploy'){
   const grid=document.createElement('div');grid.className='slots';
   for(const slot of config.slots){
@@ -70,4 +72,4 @@ function render(){
  draw();
 }
 for(const page of ['deploy','characters','facilities','equipment','base','more'])$('nav').append(button(names[page],()=>act({type:'open',page})));
-window.addEventListener('resize',draw);render();$('boot').textContent='數值自檢 '+passed+' 項＋生成自檢 '+spawnPassed+' 項通過';
+window.addEventListener('resize',draw);render();$('boot').textContent='數值自檢 '+passed+' 項＋生成自檢 '+spawnPassed+' 項＋攻擊自檢 '+attackPassed+' 項通過';
