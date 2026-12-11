@@ -1,11 +1,17 @@
-export function createController(config){
+export function createController(config,up=null){
   const slots=config.slots;
   const units=config.units;
   const initial=Object.fromEntries(slots.filter(s=>s.wave===0).map(s=>[s.id,s.initial]));
-  let state={mode:"manual",page:"home",gold:0n,wave:1n,highest:0n,rp:0,placement:{...initial},draft:null};
-  const snapshot=()=>({...state,placement:{...state.placement},draft:state.draft?{...state.draft}:null});
+  let state={mode:"manual",page:"home",gold:0n,wave:1n,highest:0n,rp:0,levels:up?up.initial():{},spent:up?up.invested():{},placement:{...initial},draft:null};
+  const snapshot=()=>({...state,levels:{...state.levels},spent:{...state.spent},placement:{...state.placement},draft:state.draft?{...state.draft}:null});
   function dispatch(action){
     switch(action.type){
+      case "upgrade":
+      case "resetLevel": {
+        if(!up||state.draft||!["characters","facilities","base"].includes(state.page))return false;
+        const id=action.id;if(state.page==="base"?!["base","hp","shield","mp"].includes(id):!units.some(u=>u.id===id&&u.kind===(state.page==="characters"?"character":"facility")))return false;
+        const result=action.type==="upgrade"?up.buy(state.levels,state.spent,state.gold,id,action.count):up.reset(state.levels,state.spent,state.gold,id);if(!result)return false;Object.assign(state,result);return true;
+      }
       case "settle":
         if(typeof action.gold!=="bigint"||action.gold<0n||action.wave!==state.wave)return false;
         state.gold+=action.gold;if(action.win&&state.wave>state.highest){state.highest=state.wave;if(state.highest===10n)state.rp=5;}return true;
