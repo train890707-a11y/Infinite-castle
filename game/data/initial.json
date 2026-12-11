@@ -226,6 +226,14 @@
       "wave": 350,
       "cost": 0,
       "challenge": "青龍試煉"
+    },
+    {
+      "id": "CHR022",
+      "name": "白虎",
+      "kind": "character",
+      "wave": 400,
+      "cost": 0,
+      "challenge": "白虎試煉"
     }
   ],
   "slots": [
