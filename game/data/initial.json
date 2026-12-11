@@ -160,6 +160,20 @@
       "kind": "facility",
       "wave": 25,
       "cost": 4500
+    },
+    {
+      "id": "CHR014",
+      "name": "黑無常",
+      "kind": "character",
+      "wave": 100,
+      "cost": 25000
+    },
+    {
+      "id": "FAC18",
+      "name": "聚能水晶",
+      "kind": "facility",
+      "wave": 55,
+      "cost": 14000
     }
   ],
   "slots": [
