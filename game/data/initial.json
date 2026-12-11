@@ -97,6 +97,13 @@
       "kind": "character",
       "wave": 45,
       "cost": 5500
+    },
+    {
+      "id": "CHR009",
+      "name": "陣法師",
+      "kind": "character",
+      "wave": 60,
+      "cost": 8000
     }
   ],
   "slots": [
