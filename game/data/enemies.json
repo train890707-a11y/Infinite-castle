@@ -15,7 +15,8 @@
       "points": 1,
       "wave": 1,
       "gold": 10,
-      "interval": 1000
+      "interval": 1000,
+      "lightResist": 0
     },
     {
       "id": "E002",
@@ -30,7 +31,8 @@
       "points": 1,
       "wave": 3,
       "gold": 18,
-      "interval": 1500
+      "interval": 1500,
+      "lightResist": -20
     },
     {
       "id": "E003",
@@ -45,7 +47,8 @@
       "points": 1,
       "wave": 5,
       "gold": 10,
-      "interval": 1000
+      "interval": 1000,
+      "lightResist": -25
     },
     {
       "id": "E004",
@@ -60,7 +63,8 @@
       "points": 1,
       "wave": 7,
       "gold": 7,
-      "interval": 800
+      "interval": 800,
+      "lightResist": 0
     },
     {
       "id": "E005",
@@ -75,7 +79,8 @@
       "points": 1,
       "wave": 9,
       "gold": 13,
-      "interval": 1500
+      "interval": 1500,
+      "lightResist": 0
     },
     {
       "id": "E006",
@@ -91,7 +96,8 @@
       "points": 2,
       "gold": 20,
       "wave": 12,
-      "fireResist": 0
+      "fireResist": 0,
+      "lightResist": 0
     },
     {
       "id": "E007",
@@ -107,7 +113,8 @@
       "points": 1,
       "gold": 3,
       "wave": 15,
-      "fireResist": 0
+      "fireResist": 0,
+      "lightResist": -20
     },
     {
       "id": "E008",
@@ -123,7 +130,8 @@
       "points": 1,
       "gold": 10,
       "wave": 18,
-      "fireResist": 30
+      "fireResist": 30,
+      "lightResist": -25
     },
     {
       "id": "E009",
@@ -139,7 +147,8 @@
       "points": 1,
       "gold": 13,
       "wave": 22,
-      "fireResist": 30
+      "fireResist": 30,
+      "lightResist": -20
     },
     {
       "id": "E010",
@@ -155,7 +164,8 @@
       "points": 2,
       "gold": 18,
       "wave": 28,
-      "fireResist": 0
+      "fireResist": 0,
+      "lightResist": 0
     },
     {
       "id": "E011",
@@ -171,7 +181,8 @@
       "points": 1,
       "gold": 11,
       "wave": 32,
-      "fireResist": 20
+      "fireResist": 20,
+      "lightResist": -30
     },
     {
       "id": "E012",
@@ -187,7 +198,8 @@
       "points": 1,
       "gold": 15,
       "wave": 38,
-      "fireResist": -30
+      "fireResist": -30,
+      "lightResist": -20
     },
     {
       "id": "E013",
@@ -203,7 +215,8 @@
       "points": 1,
       "gold": 20,
       "wave": 40,
-      "fireResist": -20
+      "fireResist": -20,
+      "lightResist": -40
     },
     {
       "id": "E014",
@@ -219,7 +232,8 @@
       "points": 1,
       "gold": 18,
       "wave": 46,
-      "fireResist": -40
+      "fireResist": -40,
+      "lightResist": 0
     },
     {
       "id": "E015",
@@ -235,7 +249,8 @@
       "points": 1,
       "gold": 20,
       "wave": 48,
-      "fireResist": 0
+      "fireResist": 0,
+      "lightResist": -35
     }
   ],
   "waves": [

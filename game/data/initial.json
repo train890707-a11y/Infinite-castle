@@ -76,6 +76,20 @@
       "kind": "facility",
       "wave": 22,
       "cost": 3500
+    },
+    {
+      "id": "CHR007",
+      "name": "光明魔法師",
+      "kind": "character",
+      "wave": 35,
+      "cost": 4000
+    },
+    {
+      "id": "FAC05",
+      "name": "鎮魂鐘",
+      "kind": "facility",
+      "wave": 35,
+      "cost": 7000
     }
   ],
   "slots": [
