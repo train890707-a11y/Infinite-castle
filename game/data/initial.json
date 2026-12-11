@@ -34,6 +34,13 @@
       "kind": "facility",
       "wave": 5,
       "cost": 500
+    },
+    {
+      "id": "CHR004",
+      "name": "火焰魔法師",
+      "kind": "character",
+      "wave": 10,
+      "cost": 800
     }
   ],
   "slots": [

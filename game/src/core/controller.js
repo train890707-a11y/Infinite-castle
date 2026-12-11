@@ -8,7 +8,7 @@ export function createController(config,up=null,restored=null){
   function dispatch(action){
     switch(action.type){
       case "purchaseUnit": {
-        const u=units.find(u=>u.id===action.id);if(state.active||state.draft||state.page!=="facilities"||!u?.wave||state.owned.includes(u.id)||state.highest<BigInt(u.wave)||state.gold<BigInt(u.cost))return false;
+        const u=units.find(u=>u.id===action.id);if(state.active||state.draft||state.page!==(u?.kind==="character"?"characters":"facilities")||!u?.wave||state.owned.includes(u.id)||state.highest<BigInt(u.wave)||state.gold<BigInt(u.cost))return false;
         state.gold-=BigInt(u.cost);state.owned.push(u.id);return true;
       }
       case "purchaseSlot": {
