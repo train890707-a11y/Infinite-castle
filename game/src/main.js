@@ -1,6 +1,12 @@
 import {createController} from './core/controller.js';
+import {numbers} from './utils/numbers.js';
+import {validate} from './core/validate.js';
+import {selfTest} from './utils/self-test.js';
 const $=id=>document.getElementById(id);
 const config=await fetch('./data/initial.json').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const numeric=numbers();
+validate(config);
+const passed=selfTest(numeric,config,validate);
 const game=createController(config);
 const names={home:'戰前',deploy:'部署',characters:'角色',facilities:'設施',equipment:'裝備',base:'據點',more:'更多'};
 const kind={character:'角色',facility:'設施',any:'通用'};
@@ -23,7 +29,7 @@ function draw(){
 function act(a){if(!game.dispatch(a)){$('notice').textContent='操作不合法：請先移除重複單位，或確認格位資格。';return false}render();return true}
 function button(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
 function render(){
- const s=game.snapshot();$('notice').textContent='';$('page').textContent=names[s.page];$('gold').textContent=s.gold.toString();$('wave').textContent=s.wave.toString();
+ const s=game.snapshot();$('notice').textContent='';$('page').textContent=names[s.page];$('gold').textContent=numeric.format(s.gold);$('wave').textContent=s.wave.toString();
  const p=$('panel');p.replaceChildren();$('nav').hidden=s.page==='deploy';$('nav').style.display=s.page==='deploy'?'none':'flex';
  if(s.page==='home'){
   for(const [mode,label] of [['manual','手動'],['idle','完全放置']]){const b=button(label,()=>act({type:'mode',mode}));b.setAttribute('aria-pressed',String(s.mode===mode));p.append(b)}
@@ -46,4 +52,4 @@ function render(){
  draw();
 }
 for(const page of ['deploy','characters','facilities','equipment','base','more'])$('nav').append(button(names[page],()=>act({type:'open',page})));
-window.addEventListener('resize',draw);render();$('boot').textContent='模組載入完成｜正式存檔尚未接入';
+window.addEventListener('resize',draw);render();$('boot').textContent='數值自檢 '+passed+' 項通過｜正式存檔尚未接入';
