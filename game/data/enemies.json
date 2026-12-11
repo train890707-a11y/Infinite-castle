@@ -10,7 +10,12 @@
       "speed": 5,
       "range": 5,
       "pdef": 0,
-      "mdef": 0
+      "mdef": 0,
+      "kind": "G",
+      "points": 1,
+      "wave": 1,
+      "gold": 10,
+      "interval": 1000
     },
     {
       "id": "E002",
@@ -20,7 +25,12 @@
       "speed": 3,
       "range": 5,
       "pdef": 40,
-      "mdef": 0
+      "mdef": 0,
+      "kind": "G",
+      "points": 1,
+      "wave": 3,
+      "gold": 18,
+      "interval": 1500
     },
     {
       "id": "E003",
@@ -30,7 +40,12 @@
       "speed": 5,
       "range": 5,
       "pdef": 20,
-      "mdef": 0
+      "mdef": 0,
+      "kind": "S",
+      "points": 1,
+      "wave": 5,
+      "gold": 10,
+      "interval": 1000
     },
     {
       "id": "E004",
@@ -40,7 +55,12 @@
       "speed": 9,
       "range": 5,
       "pdef": 0,
-      "mdef": 0
+      "mdef": 0,
+      "kind": "G",
+      "points": 1,
+      "wave": 7,
+      "gold": 7,
+      "interval": 800
     },
     {
       "id": "E005",
@@ -50,7 +70,172 @@
       "speed": 4.5,
       "range": 5,
       "pdef": 0,
-      "mdef": 0
+      "mdef": 0,
+      "kind": "G",
+      "points": 1,
+      "wave": 9,
+      "gold": 13,
+      "interval": 1500
+    },
+    {
+      "id": "E006",
+      "name": "巨魔",
+      "kind": "G",
+      "hp": 250,
+      "atk": 8,
+      "pdef": 50,
+      "mdef": 0,
+      "speed": 3,
+      "interval": 1500,
+      "range": 5,
+      "points": 2,
+      "gold": 20,
+      "wave": 12,
+      "fireResist": 0
+    },
+    {
+      "id": "E007",
+      "name": "餓鬼",
+      "kind": "G",
+      "hp": 30,
+      "atk": 4,
+      "pdef": 0,
+      "mdef": 0,
+      "speed": 6,
+      "interval": 800,
+      "range": 5,
+      "points": 1,
+      "gold": 3,
+      "wave": 15,
+      "fireResist": 0
+    },
+    {
+      "id": "E008",
+      "name": "鬼火",
+      "kind": "S",
+      "hp": 70,
+      "atk": 8,
+      "pdef": 20,
+      "mdef": 0,
+      "speed": 4,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 10,
+      "wave": 18,
+      "fireResist": 30
+    },
+    {
+      "id": "E009",
+      "name": "地獄犬",
+      "kind": "G",
+      "hp": 80,
+      "atk": 15,
+      "pdef": 10,
+      "mdef": 0,
+      "speed": 8,
+      "interval": 800,
+      "range": 5,
+      "points": 1,
+      "gold": 13,
+      "wave": 22,
+      "fireResist": 30
+    },
+    {
+      "id": "E010",
+      "name": "石像鬼",
+      "kind": "F",
+      "hp": 180,
+      "atk": 10,
+      "pdef": 50,
+      "mdef": 10,
+      "speed": 3.5,
+      "interval": 1500,
+      "range": 5,
+      "points": 2,
+      "gold": 18,
+      "wave": 28,
+      "fireResist": 0
+    },
+    {
+      "id": "E011",
+      "name": "小惡魔",
+      "kind": "F",
+      "hp": 70,
+      "atk": 10,
+      "pdef": 0,
+      "mdef": 20,
+      "speed": 6,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 11,
+      "wave": 32,
+      "fireResist": 20
+    },
+    {
+      "id": "E012",
+      "name": "木乃伊",
+      "kind": "G",
+      "hp": 120,
+      "atk": 10,
+      "pdef": 10,
+      "mdef": 50,
+      "speed": 4.5,
+      "interval": 1000,
+      "range": 5,
+      "points": 1,
+      "gold": 15,
+      "wave": 38,
+      "fireResist": -30
+    },
+    {
+      "id": "E013",
+      "name": "吸血鬼",
+      "kind": "G",
+      "hp": 150,
+      "atk": 15,
+      "pdef": 20,
+      "mdef": 20,
+      "speed": 5.5,
+      "interval": 1000,
+      "range": 5,
+      "points": 1,
+      "gold": 20,
+      "wave": 40,
+      "fireResist": -20
+    },
+    {
+      "id": "E014",
+      "name": "雪女",
+      "kind": "S",
+      "hp": 100,
+      "atk": 10,
+      "pdef": 20,
+      "mdef": 30,
+      "speed": 4.5,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 18,
+      "wave": 46,
+      "fireResist": -40
+    },
+    {
+      "id": "E015",
+      "name": "報喪女妖",
+      "kind": "S",
+      "hp": 120,
+      "atk": 8,
+      "pdef": 20,
+      "mdef": 30,
+      "speed": 4,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 20,
+      "wave": 48,
+      "fireResist": 0
     }
   ],
   "waves": [
@@ -124,5 +309,67 @@
       2,
       2
     ]
-  ]
+  ],
+  "fixed": {
+    "12": {
+      "1": 5,
+      "2": 4,
+      "6": 3
+    },
+    "15": {
+      "1": 5,
+      "4": 4,
+      "7": 4
+    },
+    "18": {
+      "1": 4,
+      "2": 2,
+      "3": 3,
+      "8": 4
+    },
+    "22": {
+      "1": 4,
+      "2": 2,
+      "4": 4,
+      "9": 4
+    },
+    "28": {
+      "1": 4,
+      "2": 4,
+      "3": 4,
+      "10": 3
+    },
+    "32": {
+      "1": 6,
+      "2": 4,
+      "10": 2,
+      "11": 4
+    },
+    "38": {
+      "1": 5,
+      "2": 5,
+      "6": 3,
+      "12": 4
+    },
+    "40": {
+      "2": 6,
+      "6": 5,
+      "10": 5,
+      "13": 2
+    },
+    "46": {
+      "1": 5,
+      "2": 3,
+      "3": 5,
+      "8": 4,
+      "14": 2
+    },
+    "48": {
+      "1": 4,
+      "2": 4,
+      "3": 5,
+      "8": 4,
+      "15": 2
+    }
+  }
 }

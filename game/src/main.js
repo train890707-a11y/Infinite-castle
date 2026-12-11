@@ -1,31 +1,31 @@
-import {barrier,barrierTest} from './battle/barrier.js?v=0230';
+import {barrier,barrierTest} from './battle/barrier.js?v=0240';
 const barrierPassed=barrierTest(barrier);
-import {integration} from './core/integration.js?v=0230';
-import {createController} from './core/controller.js?v=0230';
-import {numbers} from './utils/numbers.js?v=0230';
-import {validate} from './core/validate.js?v=0230';
-import {selfTest} from './utils/self-test.js?v=0230';
-import {schedule,simulation,test} from './battle/spawn.js?v=0230';
-import {attacks,attackTest} from './battle/attacks.js?v=0230';
-import {knight,meleeTest} from './battle/knight.js?v=0230';
+import {integration} from './core/integration.js?v=0240';
+import {createController} from './core/controller.js?v=0240';
+import {numbers} from './utils/numbers.js?v=0240';
+import {validate} from './core/validate.js?v=0240';
+import {selfTest} from './utils/self-test.js?v=0240';
+import {schedule,simulation,test} from './battle/spawn.js?v=0240';
+import {attacks,attackTest} from './battle/attacks.js?v=0240';
+import {knight,meleeTest} from './battle/knight.js?v=0240';
 const meleePassed=meleeTest(knight);
-import {defense,defenseTest} from './battle/defense.js?v=0230';
+import {defense,defenseTest} from './battle/defense.js?v=0240';
 const defensePassed=defenseTest(defense);
-import {skills,skillTest} from './battle/skills.js?v=0230';
+import {skills,skillTest} from './battle/skills.js?v=0240';
 const skillPassed=skillTest(skills);
-const enemyData=await fetch('./data/enemies.json?v=0230').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
+const enemyData=await fetch('./data/enemies.json?v=0240').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
 const spawnPassed=test(enemyData,schedule,simulation);
 const attackPassed=attackTest(attacks,simulation,schedule,enemyData);
 let demo=null,phase='home',deadline=0,last=0,acc=0,frame=0,pausedFrom='';
 const $=id=>document.getElementById(id);
-const config=await fetch('./data/initial.json?v=0230').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const config=await fetch('./data/initial.json?v=0240').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
 const numeric=numbers();
 validate(config);
 const passed=selfTest(numeric,config,validate);
-import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0230';
+import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0240';
 const rewardPassed=rewardTest(numeric,rewards,outcome);
-import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0230';
-const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=0230';
+import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0240';
+const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=0240';
 const saveCodec=codec(config,up),savePassed=saveTest(saveCodec,createController,config,up);
 let store=null,loaded=null,saveError='',saveNote='',writeQueue=Promise.resolve(),writeBusy=0;
 try{store=await storage(saveCodec);loaded=await store.load();saveNote=loaded.note}catch(e){saveError=e.message;store=null}
@@ -76,13 +76,13 @@ function render(){
   const status=document.createElement('p');status.id='battleStatus';status.textContent=phase==='finished'?(receipt.result==='win'?'勝利！':receipt.result==='quit'?'已退出':'戰敗')+'｜擊殺 '+receipt.kill+'｜通關 '+receipt.clear+'｜首通 '+receipt.first:phase==='paused'?'已暫停':phase==='countdown'?'準備 3 秒':'敵人進場中';p.append(status);
   if(phase==='paused')p.append(button('繼續',resume));else if(phase!=='finished')p.append(button('暫停',pause));
   p.append(button(phase==='finished'?'返回戰前':'退出戰鬥',()=>{if(phase==='finished')stop();else if(confirm('退出本次戰鬥？')){if(demo)finish('quit');else{game.dispatch({type:'recoverBattle'});persist();stop()}}}));
-  if(phase==='finished'&&receipt.result==='win'&&s.highest<10n)p.append(button('下一關',()=>{if(game.dispatch({type:'next'})){persist();stop()}}));
+  if(phase==='finished'&&receipt.result==='win'&&s.highest<49n)p.append(button('下一關',()=>{if(game.dispatch({type:'next'})){persist();stop()}}));
   if(phase==='running'&&s.mode==='manual'){for(const u of demo.snapshot().magic.buttons){const b=button(u.name+' '+u.cost+'MP',()=>{if(phase==='running'&&demo.cast(u.slot)){const a=demo.snapshot(),g=game.snapshot();if(a.dead.length!==lastDead&&g.active){lastDead=a.dead.length;lastCheckpoint=a.time;if(game.dispatch({type:'checkpoint',id:g.active.id,earned:rewards(numeric,g.wave,plan,a.dead,'quit',false).kill}))persist()}}},!u.ready);b.id='skill'+u.slot;p.append(b)}}
   draw();return;
  }
  if(s.page==='home'){
   for(const [mode,label] of [['manual','手動'],['idle','完全放置']]){const b=button(label,()=>act({type:'mode',mode}));b.setAttribute('aria-pressed',String(s.mode===mode));p.append(b)}
-  p.append(button('自動施法（3000金幣）',()=>{},true),button('1×',()=>{},true),button('開始戰鬥',start),button('重刷最高已通關',()=>act({type:'farm'}),s.highest===0n),button('挑戰下一關',()=>act({type:'next'}),s.wave!==s.highest||s.highest>=10n));
+  p.append(button('自動施法（3000金幣）',()=>{},true),button('1×',()=>{},true),button('開始戰鬥',start),button('重刷最高已通關',()=>act({type:'farm'}),s.highest===0n),button('挑戰下一關',()=>act({type:'next'}),s.wave!==s.highest||s.highest>=49n));
  }else if(s.page==='deploy'){
   const grid=document.createElement('div');grid.className='slots';
   for(const slot of config.slots){
