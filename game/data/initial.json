@@ -104,6 +104,20 @@
       "kind": "character",
       "wave": 60,
       "cost": 8000
+    },
+    {
+      "id": "CHR010",
+      "name": "符籙師",
+      "kind": "character",
+      "wave": 20,
+      "cost": 1800
+    },
+    {
+      "id": "FAC13",
+      "name": "回春燈",
+      "kind": "facility",
+      "wave": 18,
+      "cost": 2500
     }
   ],
   "slots": [
