@@ -62,6 +62,20 @@
       "kind": "facility",
       "wave": 12,
       "cost": 1500
+    },
+    {
+      "id": "CHR006",
+      "name": "雷電魔法師",
+      "kind": "character",
+      "wave": 25,
+      "cost": 2500
+    },
+    {
+      "id": "FAC04",
+      "name": "貫甲弩台",
+      "kind": "facility",
+      "wave": 22,
+      "cost": 3500
     }
   ],
   "slots": [

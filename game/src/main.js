@@ -1,31 +1,31 @@
-import {barrier,barrierTest} from './battle/barrier.js?v=0260';
+import {barrier,barrierTest} from './battle/barrier.js?v=0270';
 const barrierPassed=barrierTest(barrier);
-import {integration} from './core/integration.js?v=0260';
-import {createController} from './core/controller.js?v=0260';
-import {numbers} from './utils/numbers.js?v=0260';
-import {validate} from './core/validate.js?v=0260';
-import {selfTest} from './utils/self-test.js?v=0260';
-import {schedule,simulation,test} from './battle/spawn.js?v=0260';
-import {attacks,attackTest} from './battle/attacks.js?v=0260';
-import {knight,meleeTest} from './battle/knight.js?v=0260';
+import {integration} from './core/integration.js?v=0270';
+import {createController} from './core/controller.js?v=0270';
+import {numbers} from './utils/numbers.js?v=0270';
+import {validate} from './core/validate.js?v=0270';
+import {selfTest} from './utils/self-test.js?v=0270';
+import {schedule,simulation,test} from './battle/spawn.js?v=0270';
+import {attacks,attackTest} from './battle/attacks.js?v=0270';
+import {knight,meleeTest} from './battle/knight.js?v=0270';
 const meleePassed=meleeTest(knight);
-import {defense,defenseTest} from './battle/defense.js?v=0260';
+import {defense,defenseTest} from './battle/defense.js?v=0270';
 const defensePassed=defenseTest(defense);
-import {skills,skillTest} from './battle/skills.js?v=0260';
+import {skills,skillTest} from './battle/skills.js?v=0270';
 const skillPassed=skillTest(skills);
-const enemyData=await fetch('./data/enemies.json?v=0260').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
+const enemyData=await fetch('./data/enemies.json?v=0270').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
 const spawnPassed=test(enemyData,schedule,simulation);
 const attackPassed=attackTest(attacks,simulation,schedule,enemyData);
 let demo=null,phase='home',deadline=0,last=0,acc=0,frame=0,pausedFrom='';
 const $=id=>document.getElementById(id);
-const config=await fetch('./data/initial.json?v=0260').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const config=await fetch('./data/initial.json?v=0270').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
 const numeric=numbers();
 validate(config);
 const passed=selfTest(numeric,config,validate);
-import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0260';
+import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0270';
 const rewardPassed=rewardTest(numeric,rewards,outcome);
-import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0260';
-const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=0260';
+import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0270';
+const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=0270';
 const saveCodec=codec(config,up),savePassed=saveTest(saveCodec,createController,config,up);
 let store=null,loaded=null,saveError='',saveNote='',writeQueue=Promise.resolve(),writeBusy=0;
 try{store=await storage(saveCodec);loaded=await store.load();saveNote=loaded.note}catch(e){saveError=e.message;store=null}
@@ -93,7 +93,7 @@ function render(){
   }
   p.append(grid,button('儲存配置',()=>act({type:'save'})),button('捨棄修改',()=>act({type:'discard'})));
  }else if(s.page==='characters'||s.page==='facilities'){
-  const scale=growth(s.levels),atk={CHR001:10.5,CHR002:5.25,CHR003:5.25,CHR004:12.6,CHR005:15.75,FAC02:10.5,FAC01:8.4};for(const u of config.units.filter(a=>a.kind===(s.page==='characters'?'character':'facility'))){if(!s.owned.includes(u.id)){p.append(button(u.name+'｜通關 W'+u.wave+'｜購買 '+u.cost+' 金幣',()=>act({type:'purchaseUnit',id:u.id}),s.highest<BigInt(u.wave)||s.gold<BigInt(u.cost)));continue}p.append(upgradeCard(u.id,u.name,u.id==='FAC07'?'耐久 '+Math.ceil(180*scale.g(u.id)):u.id==='FAC06'?'回盾 '+(15*scale.g(u.id)).toFixed(2)+' / 5秒':'ATK '+(atk[u.id]*scale.g(u.id)).toFixed(2)+(u.id==='CHR002'?'｜HP '+Math.ceil(scale.knightHP):'')))}
+  const scale=growth(s.levels),atk={CHR001:10.5,CHR002:5.25,CHR003:5.25,CHR004:12.6,CHR005:15.75,CHR006:5.5,FAC04:18.9,FAC02:10.5,FAC01:8.4};for(const u of config.units.filter(a=>a.kind===(s.page==='characters'?'character':'facility'))){if(!s.owned.includes(u.id)){p.append(button(u.name+'｜通關 W'+u.wave+'｜購買 '+u.cost+' 金幣',()=>act({type:'purchaseUnit',id:u.id}),s.highest<BigInt(u.wave)||s.gold<BigInt(u.cost)));continue}p.append(upgradeCard(u.id,u.name,u.id==='FAC07'?'耐久 '+Math.ceil(180*scale.g(u.id)):u.id==='FAC06'?'回盾 '+(15*scale.g(u.id)).toFixed(2)+' / 5秒':'ATK '+(atk[u.id]*scale.g(u.id)).toFixed(2)+(u.id==='CHR002'?'｜HP '+Math.ceil(scale.knightHP):'')))}
  }else if(s.page==='base'){const v=growth(s.levels);for(const [id,label,value] of [['base','據點主等級','術式 '+v.baseAtk.toFixed(2)],['hp','生命','HP '+Math.ceil(v.hp)],['shield','結界','容量 '+Math.ceil(v.shield)],['mp','魔力','容量 '+v.mp.toFixed(2)]])p.append(upgradeCard(id,label,value));}
  else if(s.page==='more'){p.append(button('執行完整整合測試',()=>{try{const r=integration({numeric,up,growth,create:createController,codec,schedule,simulation,attacks,knight,defense,skills,rewards,outcome,data:enemyData,config});alert(r.count+' 項通過，Wave 1–10 全部勝利（測試資料不影響存檔）')}catch(e){alert('整合測試失敗：'+e.message)}}));p.append(button('匯出 JSON 存檔',exportSave,!store),button('匯入 JSON 存檔',importSave,!store),document.createTextNode('本機資料可能被瀏覽器清除，請定期匯出備份。'))}else{p.append(document.createTextNode('此功能尚未實作，正式解鎖規則未變更。'))}
  if(s.page!=='home'&&s.page!=='deploy')p.append(button('返回戰前',()=>act({type:'open',page:'home'})));
