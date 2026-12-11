@@ -41,6 +41,13 @@
       "kind": "character",
       "wave": 10,
       "cost": 800
+    },
+    {
+      "id": "FAC07",
+      "name": "符紋屏障",
+      "kind": "facility",
+      "wave": 8,
+      "cost": 800
     }
   ],
   "slots": [
