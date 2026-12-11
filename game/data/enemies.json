@@ -8,7 +8,9 @@
       "hp": 100,
       "atk": 10,
       "speed": 5,
-      "range": 5
+      "range": 5,
+      "pdef": 0,
+      "mdef": 0
     },
     {
       "id": "E002",
@@ -16,7 +18,9 @@
       "hp": 200,
       "atk": 8,
       "speed": 3,
-      "range": 5
+      "range": 5,
+      "pdef": 40,
+      "mdef": 0
     },
     {
       "id": "E003",
@@ -24,7 +28,9 @@
       "hp": 80,
       "atk": 10,
       "speed": 5,
-      "range": 5
+      "range": 5,
+      "pdef": 20,
+      "mdef": 0
     },
     {
       "id": "E004",
@@ -32,7 +38,9 @@
       "hp": 50,
       "atk": 7,
       "speed": 9,
-      "range": 5
+      "range": 5,
+      "pdef": 0,
+      "mdef": 0
     },
     {
       "id": "E005",
@@ -40,7 +48,9 @@
       "hp": 80,
       "atk": 25,
       "speed": 4.5,
-      "range": 5
+      "range": 5,
+      "pdef": 0,
+      "mdef": 0
     }
   ],
   "waves": [
