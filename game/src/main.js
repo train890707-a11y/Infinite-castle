@@ -1,28 +1,29 @@
-import {createController} from './core/controller.js?v=01100';
-import {numbers} from './utils/numbers.js?v=01100';
-import {validate} from './core/validate.js?v=01100';
-import {selfTest} from './utils/self-test.js?v=01100';
-import {schedule,simulation,test} from './battle/spawn.js?v=01100';
-import {attacks,attackTest} from './battle/attacks.js?v=01100';
-import {knight,meleeTest} from './battle/knight.js?v=01100';
+import {integration} from './core/integration.js?v=01110';
+import {createController} from './core/controller.js?v=01110';
+import {numbers} from './utils/numbers.js?v=01110';
+import {validate} from './core/validate.js?v=01110';
+import {selfTest} from './utils/self-test.js?v=01110';
+import {schedule,simulation,test} from './battle/spawn.js?v=01110';
+import {attacks,attackTest} from './battle/attacks.js?v=01110';
+import {knight,meleeTest} from './battle/knight.js?v=01110';
 const meleePassed=meleeTest(knight);
-import {defense,defenseTest} from './battle/defense.js?v=01100';
+import {defense,defenseTest} from './battle/defense.js?v=01110';
 const defensePassed=defenseTest(defense);
-import {skills,skillTest} from './battle/skills.js?v=01100';
+import {skills,skillTest} from './battle/skills.js?v=01110';
 const skillPassed=skillTest(skills);
-const enemyData=await fetch('./data/enemies.json?v=01100').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
+const enemyData=await fetch('./data/enemies.json?v=01110').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
 const spawnPassed=test(enemyData,schedule,simulation);
 const attackPassed=attackTest(attacks,simulation,schedule,enemyData);
 let demo=null,phase='home',deadline=0,last=0,acc=0,frame=0,pausedFrom='';
 const $=id=>document.getElementById(id);
-const config=await fetch('./data/initial.json?v=01100').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const config=await fetch('./data/initial.json?v=01110').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
 const numeric=numbers();
 validate(config);
 const passed=selfTest(numeric,config,validate);
-import {rewards,outcome,rewardTest} from './battle/rewards.js?v=01100';
+import {rewards,outcome,rewardTest} from './battle/rewards.js?v=01110';
 const rewardPassed=rewardTest(numeric,rewards,outcome);
-import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=01100';
-const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=01100';
+import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=01110';
+const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);import {codec,storage,saveTest} from './core/storage.js?v=01110';
 const saveCodec=codec(config,up),savePassed=saveTest(saveCodec,createController,config,up);
 let store=null,loaded=null,saveError='',saveNote='',writeQueue=Promise.resolve(),writeBusy=0;
 try{store=await storage(saveCodec);loaded=await store.load();saveNote=loaded.note}catch(e){saveError=e.message;store=null}
@@ -31,9 +32,9 @@ function showSave(){const e=$('saveStatus');e.textContent=saveError?'存檔警�
 function persist(){if(!store){showSave();return Promise.resolve(false)}const state=game.snapshot();writeBusy++;showSave();const job=writeQueue.then(async()=>{try{await store.save(state);saveError='';saveNote='已自動儲存';return true}catch(e){saveError=e.message;return false}finally{writeBusy--;showSave()}});writeQueue=job;return job}
 if(game.snapshot().active){game.dispatch({type:'recoverBattle'});saveNote='上次戰鬥中斷，已保留最近成功儲存的擊殺金幣';await persist();if(!saveError)saveNote='上次戰鬥中斷，已保留最近成功儲存的擊殺金幣'}
 else if(store&&!loaded?.state)await persist();
-let lastCheckpoint=0,lastDead=0;
+let lastCheckpoint=0,lastDead=0,importing=false;
 async function exportSave(){await writeQueue;if(!store?.export()){alert('沒有有效存檔');return}const blob=new Blob([JSON.stringify(store.export(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='InfiniteCastle-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
-function importSave(){if(!store||writeBusy)return;const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(file.size>1000000)throw Error('檔案過大');const state=await store.verify(JSON.parse(await file.text()));if(!confirm('匯入將覆蓋目前進度，確定？'))return;if(phase!=='home'||writeBusy)throw Error('目前不可匯入');const candidate=createController(config,up,state);if(candidate.snapshot().active)candidate.dispatch({type:'recoverBattle'});await store.save(candidate.snapshot());game=candidate;saveError='';saveNote='匯入成功';render()}catch(e){alert('匯入失敗：'+e.message)}};input.click()}
+function importSave(){if(!store||writeBusy)return;const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(file.size>1000000)throw Error('檔案過大');const state=await store.verify(JSON.parse(await file.text()));if(!confirm('匯入將覆蓋目前進度，確定？'))return;if(phase!=='home'||writeBusy)throw Error('目前不可匯入');importing=true;writeBusy++;showSave();try{const candidate=createController(config,up,state);if(candidate.snapshot().active)candidate.dispatch({type:'recoverBattle'});await store.save(candidate.snapshot());game=candidate;saveError='';saveNote='匯入成功';render()}finally{importing=false;writeBusy--;showSave()}}catch(e){alert('匯入失敗：'+e.message)}};input.click()}
 
 function statsHome(){const v=growth(game.snapshot().levels);$('baseHP').textContent='HP '+Math.ceil(v.hp)+' / '+Math.ceil(v.hp);$('baseShield').textContent='結界 '+Math.ceil(v.shield)+' / '+Math.ceil(v.shield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(v.knightHP)+' / '+Math.ceil(v.knightHP);$('mp').textContent='MP 容量 '+v.mp.toFixed(1)}
 function upgradeCard(id,label,value){const s=game.snapshot(),l=s.levels[id],card=document.createElement('section');card.className='slot';const line=document.createElement('p');line.textContent=label+'｜Lv.'+l+'｜'+value;card.append(line);for(const count of [1,10]){const cost=up.cost(id,l,count);card.append(button('升級 ×'+count+'（'+cost+'金幣）',()=>act({type:'upgrade',id,count}),s.gold<cost||(id==='mp'&&l+BigInt(count)>5000n)))}if(id.startsWith('CHR')||id.startsWith('FAC'))card.append(button('重置（返還 '+(s.spent[id]*80n/100n)+'）',()=>{if(confirm('重置等級至 Lv.1？'))act({type:'resetLevel',id})},l===1n));return card}
@@ -57,13 +58,13 @@ function draw(){
  }
  if(demo){const snap=demo.snapshot();for(const e of snap.enemies){const y=h*(.40+(e.id%4)*.10);ctx.fillStyle='#df927b';ctx.beginPath();ctx.arc(px(e.x),y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#422c2c';ctx.fillRect(px(e.x)-9,y-12,18,3);ctx.fillStyle='#67d391';ctx.fillRect(px(e.x)-9,y-12,18*e.hp/e.maxHp,3);}for(const a of [...snap.events,...(snap.magic?.events||[])]){const y=h*(.40+(a.id%4)*.10);ctx.strokeStyle='#e5cf83';ctx.beginPath();ctx.moveTo(px(a.x),h*(a.slot===3?.38:.62));ctx.lineTo(px(a.targetX),y);ctx.stroke();ctx.fillStyle='#fff1a8';ctx.fillText(a.damage.toFixed(1),px(a.targetX),y-18-(a.slot%4)*10);}}
 }
-function act(a){if(phase!=='home')return false;if(!game.dispatch(a)){$('notice').textContent='操作不合法：請先移除重複單位，或確認格位資格。';return false}if(['save','mode','next','farm','upgrade','resetLevel'].includes(a.type))persist();render();return true}
+function act(a){if(phase!=='home'||importing)return false;if(!game.dispatch(a)){$('notice').textContent='操作不合法：請先移除重複單位，或確認格位資格。';return false}if(['save','mode','next','farm','upgrade','resetLevel'].includes(a.type))persist();render();return true}
 function button(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
 function stop(){cancelAnimationFrame(frame);demo=null;receipt=null;phase='home';acc=0;$('mp').textContent='MP 容量 100';$('baseHP').textContent='HP 1000 / 1000';$('baseShield').textContent='結界 500 / 500';$('knightHP').textContent='聖騎士 HP 250 / 250';render()}
-function start(){if(phase!=='home'||game.snapshot().page!=='home')return;if(!game.dispatch({type:'beginBattle',id:crypto.randomUUID()}))return;persist();lastCheckpoint=0;lastDead=0;phase='countdown';deadline=performance.now()+3000;last=0;acc=0;render();frame=requestAnimationFrame(tick)}
+function start(){if(importing||phase!=='home'||game.snapshot().page!=='home')return;if(!game.dispatch({type:'beginBattle',id:crypto.randomUUID()}))return;persist();lastCheckpoint=0;lastDead=0;phase='countdown';deadline=performance.now()+3000;last=0;acc=0;render();frame=requestAnimationFrame(tick)}
 function pause(){if(phase!=='running'&&phase!=='countdown')return;pausedFrom=phase;if(phase==='countdown')deadline=Math.max(0,deadline-performance.now());phase='paused';cancelAnimationFrame(frame);render()}
 function resume(){if(phase!=='paused')return;phase=pausedFrom;if(phase==='countdown')deadline=performance.now()+deadline;last=0;render();frame=requestAnimationFrame(tick)}
-function tick(t){try{if(phase==='countdown'){if(t>=deadline){const guard=knight(game.snapshot().placement,config.slots);const scale=growth(game.snapshot().levels);const def=defense(guard,scale);const magic=skills(game.snapshot().placement,config.slots,guard,def,game.snapshot().mode,scale);const w=Number(game.snapshot().wave),enemyGrowth=((w+19)/20)**1.5;plan=schedule(enemyData,w).map(p=>({...p,template:{...p.template,hp:p.template.hp*enemyGrowth,atk:p.template.atk*enemyGrowth}}));demo=simulation(plan,attacks(game.snapshot().placement,config.slots,guard,scale),guard,def,magic);phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining+'｜擊殺 '+(s.kills+(s.defense?.kills??0)+(s.magic?.kills??0))+'｜攔截 '+(s.guard?.held.length??0);$('baseHP').textContent='HP '+Math.ceil(s.defense.hp)+' / '+Math.ceil(s.defense.maxHP);$('baseShield').textContent='結界 '+Math.ceil(s.defense.shield)+' / '+Math.ceil(s.defense.maxShield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(s.defense.knightHP)+' / '+Math.ceil(s.defense.maxKnight);$('mp').textContent='MP '+Math.floor(s.magic.mp)+' / '+s.magic.capacity.toFixed(1);for(const u of s.magic.buttons){const b=$('skill'+u.slot);if(b){b.disabled=!u.ready;b.textContent=u.name+' '+u.cost.toFixed(1)+'MP'+(u.cd?'｜'+Math.ceil(u.cd/1000)+'s':'')}}draw();if(s.done){finish(outcome(s)||'loss');return}if(s.dead.length!==lastDead||s.time-lastCheckpoint>=5000){lastDead=s.dead.length;lastCheckpoint=s.time;const g=game.snapshot();if(g.active&&game.dispatch({type:'checkpoint',id:g.active.id,earned:rewards(numeric,g.wave,plan,s.dead,'quit',false).kill}))persist()}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}catch(error){console.error(error);cancelAnimationFrame(frame);demo=null;receipt=null;game.dispatch({type:'recoverBattle'});persist();phase='home';render();$('notice').textContent='戰鬥執行錯誤：'+error.message;}}
+function tick(t){try{if(phase==='countdown'){if(t>=deadline){const guard=knight(game.snapshot().placement,config.slots);const scale=growth(game.snapshot().levels);const def=defense(guard,scale);const magic=skills(game.snapshot().placement,config.slots,guard,def,game.snapshot().mode,scale);const w=Number(game.snapshot().wave),enemyGrowth=((w+19)/20)**1.5;plan=schedule(enemyData,w).map(p=>({...p,template:{...p.template,hp:p.template.hp*enemyGrowth,atk:p.template.atk*enemyGrowth}}));demo=simulation(plan,attacks(game.snapshot().placement,config.slots,guard,scale),guard,def,magic);phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining+'｜擊殺 '+(s.dead.length)+'｜攔截 '+(s.guard?.held.length??0);$('baseHP').textContent='HP '+Math.ceil(s.defense.hp)+' / '+Math.ceil(s.defense.maxHP);$('baseShield').textContent='結界 '+Math.ceil(s.defense.shield)+' / '+Math.ceil(s.defense.maxShield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(s.defense.knightHP)+' / '+Math.ceil(s.defense.maxKnight);$('mp').textContent='MP '+Math.floor(s.magic.mp)+' / '+s.magic.capacity.toFixed(1);for(const u of s.magic.buttons){const b=$('skill'+u.slot);if(b){b.disabled=!u.ready;b.textContent=u.name+' '+u.cost.toFixed(1)+'MP'+(u.cd?'｜'+Math.ceil(u.cd/1000)+'s':'')}}draw();if(s.done){finish(outcome(s)||'loss');return}if(s.dead.length!==lastDead||s.time-lastCheckpoint>=5000){lastDead=s.dead.length;lastCheckpoint=s.time;const g=game.snapshot();if(g.active&&game.dispatch({type:'checkpoint',id:g.active.id,earned:rewards(numeric,g.wave,plan,s.dead,'quit',false).kill}))persist()}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}catch(error){console.error(error);cancelAnimationFrame(frame);demo=null;receipt=null;game.dispatch({type:'recoverBattle'});persist();phase='home';render();$('notice').textContent='戰鬥執行錯誤：'+error.message;}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(phase==='countdown'||phase==='running'))pause()});
 function render(){
  const s=game.snapshot();if(phase==='home')statsHome();$('notice').textContent='';$('page').textContent=names[s.page];$('gold').textContent=numeric.format(s.gold);$('wave').textContent=s.wave.toString();$('rp').textContent='SP 0 / RP '+s.rp;
@@ -72,9 +73,9 @@ function render(){
   $('nav').style.display='none';$('page').textContent=phase==='paused'?'暫停':phase==='finished'?'戰鬥結算':'戰鬥中';
   const status=document.createElement('p');status.id='battleStatus';status.textContent=phase==='finished'?(receipt.result==='win'?'勝利！':receipt.result==='quit'?'已退出':'戰敗')+'｜擊殺 '+receipt.kill+'｜通關 '+receipt.clear+'｜首通 '+receipt.first:phase==='paused'?'已暫停':phase==='countdown'?'準備 3 秒':'敵人進場中';p.append(status);
   if(phase==='paused')p.append(button('繼續',resume));else if(phase!=='finished')p.append(button('暫停',pause));
-  p.append(button(phase==='finished'?'返回戰前':'退出測試',()=>{if(phase==='finished')stop();else if(confirm('退出本次戰鬥？')){if(demo)finish('quit');else{game.dispatch({type:'recoverBattle'});persist();stop()}}}));
+  p.append(button(phase==='finished'?'返回戰前':'退出戰鬥',()=>{if(phase==='finished')stop();else if(confirm('退出本次戰鬥？')){if(demo)finish('quit');else{game.dispatch({type:'recoverBattle'});persist();stop()}}}));
   if(phase==='finished'&&receipt.result==='win'&&s.highest<10n)p.append(button('下一關',()=>{if(game.dispatch({type:'next'})){persist();stop()}}));
-  if(phase==='running'&&s.mode==='manual'){for(const u of demo.snapshot().magic.buttons){const b=button(u.name+' '+u.cost+'MP',()=>{if(phase==='running')demo.cast(u.slot)},!u.ready);b.id='skill'+u.slot;p.append(b)}}
+  if(phase==='running'&&s.mode==='manual'){for(const u of demo.snapshot().magic.buttons){const b=button(u.name+' '+u.cost+'MP',()=>{if(phase==='running'&&demo.cast(u.slot)){const a=demo.snapshot(),g=game.snapshot();if(a.dead.length!==lastDead&&g.active){lastDead=a.dead.length;lastCheckpoint=a.time;if(game.dispatch({type:'checkpoint',id:g.active.id,earned:rewards(numeric,g.wave,plan,a.dead,'quit',false).kill}))persist()}}},!u.ready);b.id='skill'+u.slot;p.append(b)}}
   draw();return;
  }
  if(s.page==='home'){
@@ -92,7 +93,7 @@ function render(){
  }else if(s.page==='characters'||s.page==='facilities'){
   const scale=growth(s.levels),atk={CHR001:10.5,CHR002:5.25,CHR003:5.25,FAC01:8.4};for(const u of config.units.filter(a=>a.kind===(s.page==='characters'?'character':'facility')))p.append(upgradeCard(u.id,u.name,'ATK '+(atk[u.id]*scale.g(u.id)).toFixed(2)+(u.id==='CHR002'?'｜HP '+Math.ceil(scale.knightHP):'')));
  }else if(s.page==='base'){const v=growth(s.levels);for(const [id,label,value] of [['base','據點主等級','術式 '+v.baseAtk.toFixed(2)],['hp','生命','HP '+Math.ceil(v.hp)],['shield','結界','容量 '+Math.ceil(v.shield)],['mp','魔力','容量 '+v.mp.toFixed(2)]])p.append(upgradeCard(id,label,value));}
- else if(s.page==='more'){p.append(button('匯出 JSON 存檔',exportSave,!store),button('匯入 JSON 存檔',importSave,!store),document.createTextNode('本機資料可能被瀏覽器清除，請定期匯出備份。'))}else{p.append(document.createTextNode('此功能尚未實作，正式解鎖規則未變更。'))}
+ else if(s.page==='more'){p.append(button('執行完整整合測試',()=>{try{const r=integration({numeric,up,growth,create:createController,codec,schedule,simulation,attacks,knight,defense,skills,rewards,outcome,data:enemyData,config});alert(r.count+' 項通過，Wave 1–10 全部勝利（測試資料不影響存檔）')}catch(e){alert('整合測試失敗：'+e.message)}}));p.append(button('匯出 JSON 存檔',exportSave,!store),button('匯入 JSON 存檔',importSave,!store),document.createTextNode('本機資料可能被瀏覽器清除，請定期匯出備份。'))}else{p.append(document.createTextNode('此功能尚未實作，正式解鎖規則未變更。'))}
  if(s.page!=='home'&&s.page!=='deploy')p.append(button('返回戰前',()=>act({type:'open',page:'home'})));
  draw();
 }

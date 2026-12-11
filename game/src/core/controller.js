@@ -21,7 +21,7 @@ export function createController(config,up=null,restored=null){
         if(!state.active)return false;state.gold+=BigInt(state.active.earned);state.active=null;return true;
       case "settle":
         if(typeof action.gold!=="bigint"||action.gold<0n||action.wave!==state.wave)return false;
-        if(state.active&&action.id!==state.active.id)return false;state.active=null;state.gold+=action.gold;if(action.win&&state.wave>state.highest){state.highest=state.wave;if(state.highest===10n)state.rp=5;}return true;
+        if(action.id!==undefined&&(!state.active||action.id!==state.active.id))return false;if(state.active&&action.id!==state.active.id)return false;state.active=null;state.gold+=action.gold;if(action.win&&state.wave>state.highest){state.highest=state.wave;if(state.highest===10n)state.rp=5;}return true;
       case "next":
         if(state.wave!==state.highest||state.highest>=10n)return false;state.wave=state.highest+1n;return true;
       case "farm":
