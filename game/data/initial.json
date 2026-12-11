@@ -249,6 +249,13 @@
       "kind": "character",
       "wave": 110,
       "cost": 30000
+    },
+    {
+      "id": "CHR025",
+      "name": "水晶魔像",
+      "kind": "character",
+      "wave": 70,
+      "cost": 10000
     }
   ],
   "slots": [
