@@ -210,6 +210,14 @@
       "wave": 300,
       "cost": 0,
       "challenge": "聻之境"
+    },
+    {
+      "id": "CHR020",
+      "name": "鳳凰",
+      "kind": "character",
+      "wave": 250,
+      "cost": 0,
+      "challenge": "鳳凰試煉"
     }
   ],
   "slots": [
