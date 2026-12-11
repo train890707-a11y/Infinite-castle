@@ -146,6 +146,20 @@
       "kind": "facility",
       "wave": 40,
       "cost": 8500
+    },
+    {
+      "id": "CHR013",
+      "name": "魔藥師",
+      "kind": "character",
+      "wave": 80,
+      "cost": 15000
+    },
+    {
+      "id": "FAC15",
+      "name": "戰利品收集器",
+      "kind": "facility",
+      "wave": 25,
+      "cost": 4500
     }
   ],
   "slots": [
