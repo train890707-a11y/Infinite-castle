@@ -181,6 +181,13 @@
       "kind": "character",
       "wave": 100,
       "cost": 25000
+    },
+    {
+      "id": "CHR016",
+      "name": "冥界判官",
+      "kind": "character",
+      "wave": 150,
+      "cost": 45000
     }
   ],
   "slots": [

@@ -1,0 +1,1 @@
+export function judgment(enabled){return {layers(e,time){return enabled&&e.sinUntil>time?e.sinLayers:0},add(e,time,n,action=false){if(!enabled||e.hp<=0)return;if(action&&time<(e.sinActionNext??0))return;if(action)e.sinActionNext=time+2000;e.sinLayers=Math.min(10,(e.sinUntil>time?e.sinLayers:0)+n);e.sinUntil=time+15000},clear(e){e.sinLayers=0;e.sinUntil=0}}}
