@@ -27,6 +27,13 @@
       "id": "FAC01",
       "name": "魔導砲",
       "kind": "facility"
+    },
+    {
+      "id": "FAC06",
+      "name": "結界柱",
+      "kind": "facility",
+      "wave": 5,
+      "cost": 500
     }
   ],
   "slots": [
