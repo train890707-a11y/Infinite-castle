@@ -132,6 +132,20 @@
       "kind": "facility",
       "wave": 30,
       "cost": 5500
+    },
+    {
+      "id": "CHR012",
+      "name": "幻術師",
+      "kind": "character",
+      "wave": 75,
+      "cost": 12000
+    },
+    {
+      "id": "FAC16",
+      "name": "回風扇",
+      "kind": "facility",
+      "wave": 40,
+      "cost": 8500
     }
   ],
   "slots": [
