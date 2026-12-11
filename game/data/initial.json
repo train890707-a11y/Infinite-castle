@@ -48,6 +48,20 @@
       "kind": "facility",
       "wave": 8,
       "cost": 800
+    },
+    {
+      "id": "CHR005",
+      "name": "水系魔法師",
+      "kind": "character",
+      "wave": 15,
+      "cost": 1200
+    },
+    {
+      "id": "FAC02",
+      "name": "爆符投射台",
+      "kind": "facility",
+      "wave": 12,
+      "cost": 1500
     }
   ],
   "slots": [
