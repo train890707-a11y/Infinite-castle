@@ -1,9 +1,10 @@
-export function createController(config,up=null){
+export function createController(config,up=null,restored=null){
   const slots=config.slots;
   const units=config.units;
   const initial=Object.fromEntries(slots.filter(s=>s.wave===0).map(s=>[s.id,s.initial]));
-  let state={mode:"manual",page:"home",gold:0n,wave:1n,highest:0n,rp:0,levels:up?up.initial():{},spent:up?up.invested():{},placement:{...initial},draft:null};
-  const snapshot=()=>({...state,levels:{...state.levels},spent:{...state.spent},placement:{...state.placement},draft:state.draft?{...state.draft}:null});
+  let state={mode:"manual",page:"home",gold:0n,wave:1n,highest:0n,rp:0,levels:up?up.initial():{},spent:up?up.invested():{},placement:{...initial},draft:null,active:null};
+  if(restored)state={...state,...restored};
+  const snapshot=()=>({...state,active:state.active?{...state.active}:null,levels:{...state.levels},spent:{...state.spent},placement:{...state.placement},draft:state.draft?{...state.draft}:null});
   function dispatch(action){
     switch(action.type){
       case "upgrade":
@@ -12,9 +13,15 @@ export function createController(config,up=null){
         const id=action.id;if(state.page==="base"?!["base","hp","shield","mp"].includes(id):!units.some(u=>u.id===id&&u.kind===(state.page==="characters"?"character":"facility")))return false;
         const result=action.type==="upgrade"?up.buy(state.levels,state.spent,state.gold,id,action.count):up.reset(state.levels,state.spent,state.gold,id);if(!result)return false;Object.assign(state,result);return true;
       }
+      case "beginBattle":
+        if(state.active)return false;state.active={id:action.id,wave:String(state.wave),earned:"0"};return true;
+      case "checkpoint":
+        if(!state.active||state.active.id!==action.id||typeof action.earned!=="bigint"||action.earned<BigInt(state.active.earned))return false;state.active={...state.active,earned:String(action.earned)};return true;
+      case "recoverBattle":
+        if(!state.active)return false;state.gold+=BigInt(state.active.earned);state.active=null;return true;
       case "settle":
         if(typeof action.gold!=="bigint"||action.gold<0n||action.wave!==state.wave)return false;
-        state.gold+=action.gold;if(action.win&&state.wave>state.highest){state.highest=state.wave;if(state.highest===10n)state.rp=5;}return true;
+        if(state.active&&action.id!==state.active.id)return false;state.active=null;state.gold+=action.gold;if(action.win&&state.wave>state.highest){state.highest=state.wave;if(state.highest===10n)state.rp=5;}return true;
       case "next":
         if(state.wave!==state.highest||state.highest>=10n)return false;state.wave=state.highest+1n;return true;
       case "farm":
