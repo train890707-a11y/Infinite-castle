@@ -218,6 +218,14 @@
       "wave": 250,
       "cost": 0,
       "challenge": "鳳凰試煉"
+    },
+    {
+      "id": "CHR021",
+      "name": "青龍",
+      "kind": "character",
+      "wave": 350,
+      "cost": 0,
+      "challenge": "青龍試煉"
     }
   ],
   "slots": [
