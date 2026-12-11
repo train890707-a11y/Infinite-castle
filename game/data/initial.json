@@ -1,0 +1,130 @@
+{
+  "source": "戰場與據點 §2、§7；多據點 §2；介面 §3；技術架構 016–035",
+  "base": {
+    "id": "BASE01",
+    "name": "普通民宅",
+    "hp": 1000,
+    "shield": 500,
+    "mp": 100
+  },
+  "units": [
+    {
+      "id": "CHR001",
+      "name": "魔法師學徒",
+      "kind": "character"
+    },
+    {
+      "id": "CHR002",
+      "name": "聖騎士",
+      "kind": "character"
+    },
+    {
+      "id": "CHR003",
+      "name": "封印師",
+      "kind": "character"
+    },
+    {
+      "id": "FAC01",
+      "name": "魔導砲",
+      "kind": "facility"
+    }
+  ],
+  "slots": [
+    {
+      "id": 1,
+      "wave": 0,
+      "cost": 0,
+      "kind": "character",
+      "x": 10,
+      "initial": "CHR003"
+    },
+    {
+      "id": 2,
+      "wave": 0,
+      "cost": 0,
+      "kind": "character",
+      "x": 30,
+      "initial": "CHR001"
+    },
+    {
+      "id": 3,
+      "wave": 0,
+      "cost": 0,
+      "kind": "facility",
+      "x": 30,
+      "initial": "FAC01"
+    },
+    {
+      "id": 4,
+      "wave": 0,
+      "cost": 0,
+      "kind": "character",
+      "x": 50,
+      "initial": "CHR002"
+    },
+    {
+      "id": 5,
+      "wave": 10,
+      "cost": 1000,
+      "kind": "facility",
+      "x": 10,
+      "initial": ""
+    },
+    {
+      "id": 6,
+      "wave": 25,
+      "cost": 2500,
+      "kind": "character",
+      "x": 50,
+      "initial": ""
+    },
+    {
+      "id": 7,
+      "wave": 50,
+      "cost": 5000,
+      "kind": "any",
+      "x": 30,
+      "initial": ""
+    },
+    {
+      "id": 8,
+      "wave": 100,
+      "cost": 10000,
+      "kind": "character",
+      "x": 30,
+      "initial": ""
+    },
+    {
+      "id": 9,
+      "wave": 150,
+      "cost": 20000,
+      "kind": "facility",
+      "x": 50,
+      "initial": ""
+    },
+    {
+      "id": 10,
+      "wave": 200,
+      "cost": 35000,
+      "kind": "character",
+      "x": 10,
+      "initial": ""
+    },
+    {
+      "id": 11,
+      "wave": 300,
+      "cost": 60000,
+      "kind": "any",
+      "x": 10,
+      "initial": ""
+    },
+    {
+      "id": 12,
+      "wave": 500,
+      "cost": 100000,
+      "kind": "character",
+      "x": 50,
+      "initial": ""
+    }
+  ]
+}
