@@ -234,6 +234,14 @@
       "wave": 400,
       "cost": 0,
       "challenge": "白虎試煉"
+    },
+    {
+      "id": "CHR023",
+      "name": "玄武",
+      "kind": "character",
+      "wave": 450,
+      "cost": 0,
+      "challenge": "玄武試煉"
     }
   ],
   "slots": [
