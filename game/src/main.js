@@ -1,27 +1,27 @@
-import {createController} from './core/controller.js?v=0190';
-import {numbers} from './utils/numbers.js?v=0190';
-import {validate} from './core/validate.js?v=0190';
-import {selfTest} from './utils/self-test.js?v=0190';
-import {schedule,simulation,test} from './battle/spawn.js?v=0190';
-import {attacks,attackTest} from './battle/attacks.js?v=0190';
-import {knight,meleeTest} from './battle/knight.js?v=0190';
+import {createController} from './core/controller.js?v=0191';
+import {numbers} from './utils/numbers.js?v=0191';
+import {validate} from './core/validate.js?v=0191';
+import {selfTest} from './utils/self-test.js?v=0191';
+import {schedule,simulation,test} from './battle/spawn.js?v=0191';
+import {attacks,attackTest} from './battle/attacks.js?v=0191';
+import {knight,meleeTest} from './battle/knight.js?v=0191';
 const meleePassed=meleeTest(knight);
-import {defense,defenseTest} from './battle/defense.js?v=0190';
+import {defense,defenseTest} from './battle/defense.js?v=0191';
 const defensePassed=defenseTest(defense);
-import {skills,skillTest} from './battle/skills.js?v=0190';
+import {skills,skillTest} from './battle/skills.js?v=0191';
 const skillPassed=skillTest(skills);
-const enemyData=await fetch('./data/enemies.json?v=0190').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
+const enemyData=await fetch('./data/enemies.json?v=0191').then(r=>{if(!r.ok)throw Error('敵人資料載入失敗');return r.json()});
 const spawnPassed=test(enemyData,schedule,simulation);
 const attackPassed=attackTest(attacks,simulation,schedule,enemyData);
 let demo=null,phase='home',deadline=0,last=0,acc=0,frame=0,pausedFrom='';
 const $=id=>document.getElementById(id);
-const config=await fetch('./data/initial.json?v=0190').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
+const config=await fetch('./data/initial.json?v=0191').then(r=>{if(!r.ok)throw Error('設定載入失敗');return r.json()});
 const numeric=numbers();
 validate(config);
 const passed=selfTest(numeric,config,validate);
-import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0190';
+import {rewards,outcome,rewardTest} from './battle/rewards.js?v=0191';
 const rewardPassed=rewardTest(numeric,rewards,outcome);
-import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0190';
+import {upgrades,growth,upgradeTest} from './core/upgrades.js?v=0191';
 const up=upgrades(numeric),upgradePassed=upgradeTest(numeric,upgrades,growth);const game=createController(config,up);
 function statsHome(){const v=growth(game.snapshot().levels);$('baseHP').textContent='HP '+Math.ceil(v.hp)+' / '+Math.ceil(v.hp);$('baseShield').textContent='結界 '+Math.ceil(v.shield)+' / '+Math.ceil(v.shield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(v.knightHP)+' / '+Math.ceil(v.knightHP);$('mp').textContent='MP 容量 '+v.mp.toFixed(1)}
 function upgradeCard(id,label,value){const s=game.snapshot(),l=s.levels[id],card=document.createElement('section');card.className='slot';const line=document.createElement('p');line.textContent=label+'｜Lv.'+l+'｜'+value;card.append(line);for(const count of [1,10]){const cost=up.cost(id,l,count);card.append(button('升級 ×'+count+'（'+cost+'金幣）',()=>act({type:'upgrade',id,count}),s.gold<cost||(id==='mp'&&l+BigInt(count)>5000n)))}if(id.startsWith('CHR')||id.startsWith('FAC'))card.append(button('重置（返還 '+(s.spent[id]*80n/100n)+'）',()=>{if(confirm('重置等級至 Lv.1？'))act({type:'resetLevel',id})},l===1n));return card}
@@ -51,7 +51,7 @@ function stop(){cancelAnimationFrame(frame);demo=null;receipt=null;phase='home';
 function start(){if(phase!=='home'||game.snapshot().page!=='home')return;phase='countdown';deadline=performance.now()+3000;last=0;acc=0;render();frame=requestAnimationFrame(tick)}
 function pause(){if(phase!=='running'&&phase!=='countdown')return;pausedFrom=phase;if(phase==='countdown')deadline=Math.max(0,deadline-performance.now());phase='paused';cancelAnimationFrame(frame);render()}
 function resume(){if(phase!=='paused')return;phase=pausedFrom;if(phase==='countdown')deadline=performance.now()+deadline;last=0;render();frame=requestAnimationFrame(tick)}
-function tick(t){if(phase==='countdown'){if(t>=deadline){const guard=knight(game.snapshot().placement,config.slots);const scale=growth(game.snapshot().levels);const def=defense(guard,scale);const magic=skills(game.snapshot().placement,config.slots,guard,def,game.snapshot().mode,scale);const w=Number(game.snapshot().wave),growth=((w+19)/20)**1.5;plan=schedule(enemyData,w).map(p=>({...p,template:{...p.template,hp:p.template.hp*growth,atk:p.template.atk*growth}}));demo=simulation(plan,attacks(game.snapshot().placement,config.slots,guard,scale),guard,def,magic);phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining+'｜擊殺 '+(s.kills+(s.defense?.kills??0)+(s.magic?.kills??0))+'｜攔截 '+(s.guard?.held.length??0);$('baseHP').textContent='HP '+Math.ceil(s.defense.hp)+' / '+Math.ceil(s.defense.maxHP);$('baseShield').textContent='結界 '+Math.ceil(s.defense.shield)+' / '+Math.ceil(s.defense.maxShield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(s.defense.knightHP)+' / '+Math.ceil(s.defense.maxKnight);$('mp').textContent='MP '+Math.floor(s.magic.mp)+' / '+s.magic.capacity.toFixed(1);for(const u of s.magic.buttons){const b=$('skill'+u.slot);if(b){b.disabled=!u.ready;b.textContent=u.name+' '+u.cost.toFixed(1)+'MP'+(u.cd?'｜'+Math.ceil(u.cd/1000)+'s':'')}}draw();if(s.done){finish(outcome(s)||'loss');return}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}
+function tick(t){try{if(phase==='countdown'){if(t>=deadline){const guard=knight(game.snapshot().placement,config.slots);const scale=growth(game.snapshot().levels);const def=defense(guard,scale);const magic=skills(game.snapshot().placement,config.slots,guard,def,game.snapshot().mode,scale);const w=Number(game.snapshot().wave),enemyGrowth=((w+19)/20)**1.5;plan=schedule(enemyData,w).map(p=>({...p,template:{...p.template,hp:p.template.hp*enemyGrowth,atk:p.template.atk*enemyGrowth}}));demo=simulation(plan,attacks(game.snapshot().placement,config.slots,guard,scale),guard,def,magic);phase='running';last=t;render()}else $('battleStatus').textContent='準備 '+Math.ceil((deadline-t)/1000)+' 秒'}else if(phase==='running'){if(!last)last=t;acc+=Math.max(0,t-last);last=t;let budget=25;while(acc>=20&&budget--){demo.step();acc-=20}const s=demo.snapshot();$('battleStatus').textContent='時間 '+(s.time/1000).toFixed(1)+' 秒｜在場 '+s.enemies.length+'｜未生成 '+s.remaining+'｜擊殺 '+(s.kills+(s.defense?.kills??0)+(s.magic?.kills??0))+'｜攔截 '+(s.guard?.held.length??0);$('baseHP').textContent='HP '+Math.ceil(s.defense.hp)+' / '+Math.ceil(s.defense.maxHP);$('baseShield').textContent='結界 '+Math.ceil(s.defense.shield)+' / '+Math.ceil(s.defense.maxShield);$('knightHP').textContent='聖騎士 HP '+Math.ceil(s.defense.knightHP)+' / '+Math.ceil(s.defense.maxKnight);$('mp').textContent='MP '+Math.floor(s.magic.mp)+' / '+s.magic.capacity.toFixed(1);for(const u of s.magic.buttons){const b=$('skill'+u.slot);if(b){b.disabled=!u.ready;b.textContent=u.name+' '+u.cost.toFixed(1)+'MP'+(u.cd?'｜'+Math.ceil(u.cd/1000)+'s':'')}}draw();if(s.done){finish(outcome(s)||'loss');return}}if(phase==='countdown'||phase==='running')frame=requestAnimationFrame(tick)}catch(error){console.error(error);cancelAnimationFrame(frame);demo=null;receipt=null;phase='home';render();$('notice').textContent='戰鬥執行錯誤：'+error.message;}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(phase==='countdown'||phase==='running'))pause()});
 function render(){
  const s=game.snapshot();if(phase==='home')statsHome();$('notice').textContent='';$('page').textContent=names[s.page];$('gold').textContent=numeric.format(s.gold);$('wave').textContent=s.wave.toString();$('rp').textContent='SP 0 / RP '+s.rp;
