@@ -188,6 +188,13 @@
       "kind": "character",
       "wave": 150,
       "cost": 45000
+    },
+    {
+      "id": "CHR017",
+      "name": "殭屍",
+      "kind": "character",
+      "wave": 90,
+      "cost": 18000
     }
   ],
   "slots": [
