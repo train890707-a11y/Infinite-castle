@@ -90,6 +90,13 @@
       "kind": "facility",
       "wave": 35,
       "cost": 7000
+    },
+    {
+      "id": "CHR008",
+      "name": "黑暗魔法師",
+      "kind": "character",
+      "wave": 45,
+      "cost": 5500
     }
   ],
   "slots": [

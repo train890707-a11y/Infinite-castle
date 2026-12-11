@@ -16,7 +16,8 @@
       "wave": 1,
       "gold": 10,
       "interval": 1000,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E002",
@@ -32,7 +33,8 @@
       "wave": 3,
       "gold": 18,
       "interval": 1500,
-      "lightResist": -20
+      "lightResist": -20,
+      "darkResist": 20
     },
     {
       "id": "E003",
@@ -48,7 +50,8 @@
       "wave": 5,
       "gold": 10,
       "interval": 1000,
-      "lightResist": -25
+      "lightResist": -25,
+      "darkResist": 20
     },
     {
       "id": "E004",
@@ -64,7 +67,8 @@
       "wave": 7,
       "gold": 7,
       "interval": 800,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E005",
@@ -80,7 +84,8 @@
       "wave": 9,
       "gold": 13,
       "interval": 1500,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E006",
@@ -97,7 +102,8 @@
       "gold": 20,
       "wave": 12,
       "fireResist": 0,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E007",
@@ -114,7 +120,8 @@
       "gold": 3,
       "wave": 15,
       "fireResist": 0,
-      "lightResist": -20
+      "lightResist": -20,
+      "darkResist": 10
     },
     {
       "id": "E008",
@@ -131,7 +138,8 @@
       "gold": 10,
       "wave": 18,
       "fireResist": 30,
-      "lightResist": -25
+      "lightResist": -25,
+      "darkResist": 0
     },
     {
       "id": "E009",
@@ -148,7 +156,8 @@
       "gold": 13,
       "wave": 22,
       "fireResist": 30,
-      "lightResist": -20
+      "lightResist": -20,
+      "darkResist": 20
     },
     {
       "id": "E010",
@@ -165,7 +174,8 @@
       "gold": 18,
       "wave": 28,
       "fireResist": 0,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E011",
@@ -182,7 +192,8 @@
       "gold": 11,
       "wave": 32,
       "fireResist": 20,
-      "lightResist": -30
+      "lightResist": -30,
+      "darkResist": 30
     },
     {
       "id": "E012",
@@ -199,7 +210,8 @@
       "gold": 15,
       "wave": 38,
       "fireResist": -30,
-      "lightResist": -20
+      "lightResist": -20,
+      "darkResist": 30
     },
     {
       "id": "E013",
@@ -216,7 +228,8 @@
       "gold": 20,
       "wave": 40,
       "fireResist": -20,
-      "lightResist": -40
+      "lightResist": -40,
+      "darkResist": 30
     },
     {
       "id": "E014",
@@ -233,7 +246,8 @@
       "gold": 18,
       "wave": 46,
       "fireResist": -40,
-      "lightResist": 0
+      "lightResist": 0,
+      "darkResist": 0
     },
     {
       "id": "E015",
@@ -250,7 +264,8 @@
       "gold": 20,
       "wave": 48,
       "fireResist": 0,
-      "lightResist": -35
+      "lightResist": -35,
+      "darkResist": 30
     }
   ],
   "waves": [
