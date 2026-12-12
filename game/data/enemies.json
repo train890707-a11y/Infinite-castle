@@ -542,6 +542,27 @@
       "lightningResist": -30,
       "lightResist": -25,
       "controlResist": 80
+    },
+    {
+      "id": "B006",
+      "name": "阿波菲斯",
+      "kind": "G",
+      "boss": true,
+      "hp": 12000,
+      "atk": 240,
+      "pdef": 90,
+      "mdef": 120,
+      "speed": 2.5,
+      "interval": 2000,
+      "range": 45,
+      "points": 99,
+      "gold": 1000,
+      "wave": 400,
+      "darkResist": 80,
+      "fireResist": 30,
+      "lightResist": -50,
+      "lightningResist": -20,
+      "controlResist": 80
     }
   ],
   "waves": [
