@@ -6,4 +6,11 @@ export function gluttonBody(e,time){
 export function gluttonActive(e,time){return e.template.id==='B002'&&e.gluttonAt!==undefined&&e.gluttonAt<=time&&time<e.gluttonUntil}
 export function enemyDef(e,key,time){return (e.template[key]||0)*(gluttonActive(e,time)?1.2:1)}
 export function enemyReduction(e,time){return gluttonActive(e,time)?.9:1}
-export function damageEnemy(e,damage,time){e.hp=Math.max(0,e.hp-damage);gluttonBody(e,time);return damage}
+export function damageEnemy(e,damage,time){e.hp=Math.max(0,e.hp-damage);gluttonBody(e,time);demonKingRage(e,time);return damage}
+
+// B003 鬼王狂怒：一次性血量被動，永久至死亡；不修改模板或任何控制狀態。
+export function demonKingRage(e,time){
+  if(e.template.id!=='B003'||e.demonRageAt!==undefined||!(e.hp>0)||!(e.maxHp>0)||e.hp>e.maxHp*.3)return false;
+  e.demonRageAt=time;return true;
+}
+export function demonKingRaging(e){return e.template.id==='B003'&&e.demonRageAt!==undefined&&e.hp>0}

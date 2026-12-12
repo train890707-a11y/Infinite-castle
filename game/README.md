@@ -139,3 +139,7 @@ V0.2.42: E024 法老詛咒；最近兩名有獨立HP的存活角色雙防降低2
 
 ## V0.2.45 — B002 饕餮・貪食之軀
 QA-only B002: once at living HP ≤60%, +20% physical/magic defense, 10% additional reduction for 15 game seconds. B001 exclusive abilities unchanged. No devour, reinforcements, ordinary W>50 or save changes.
+
+## V0.2.46 — B003 酒吞童子・鬼王狂怒
+
+QA-only B003, HP ≤30% once per battle, ATK +40%, AS +10% until death. Existing remaining ordinary attack progress is rescaled once (same precedent as E022). No heal, cleanse, damage reduction, movement change or new active skill. B002 devour and reinforcements remain pending; ordinary W1–50 and schema30 unchanged.
