@@ -416,6 +416,26 @@
       "lightResist": -30,
       "darkResist": 30,
       "controlResist": 50
+    },
+    {
+      "id": "E024",
+      "name": "詛咒木乃伊",
+      "kind": "G",
+      "hp": 500,
+      "atk": 30,
+      "pdef": 30,
+      "mdef": 80,
+      "speed": 3.5,
+      "interval": 1500,
+      "range": 5,
+      "points": 1,
+      "gold": 60,
+      "wave": 95,
+      "elite": true,
+      "fireResist": -35,
+      "lightResist": -30,
+      "darkResist": 50,
+      "controlResist": 50
     }
   ],
   "waves": [

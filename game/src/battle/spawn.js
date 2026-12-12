@@ -1,4 +1,4 @@
-import {flyingZombieRage,flyingZombieRaging} from "./flying-zombie.js?v=02410";
+import {flyingZombieRage,flyingZombieRaging} from "./flying-zombie.js?v=02420";
 // E017 迷蹤幻術：決策039。解除既有攔截；不清除普攻計時器或賦予無敵。
 export function mazeEscape(e,time,blockers){
   if(e.template.id!=='E017'||!(e.hp>0)||e.stunUntil>time||e.rootUntil>time||e.silenceUntil>time||time<(e.escapeNext??0))return false;
