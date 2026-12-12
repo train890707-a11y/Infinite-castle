@@ -397,6 +397,25 @@
       "lightResist": -35,
       "darkResist": 40,
       "controlResist": 50
+    },
+    {
+      "id": "E023",
+      "name": "無頭騎士",
+      "kind": "G",
+      "hp": 500,
+      "atk": 30,
+      "pdef": 50,
+      "mdef": 30,
+      "speed": 6,
+      "interval": 1500,
+      "range": 5,
+      "points": 2,
+      "gold": 60,
+      "wave": 90,
+      "elite": true,
+      "lightResist": -30,
+      "darkResist": 30,
+      "controlResist": 50
     }
   ],
   "waves": [
