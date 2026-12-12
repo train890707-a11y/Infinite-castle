@@ -436,6 +436,26 @@
       "lightResist": -30,
       "darkResist": 50,
       "controlResist": 50
+    },
+    {
+      "id": "E025",
+      "name": "羅剎",
+      "kind": "G",
+      "hp": 500,
+      "atk": 30,
+      "pdef": 30,
+      "mdef": 40,
+      "speed": 4.5,
+      "interval": 1000,
+      "range": 5,
+      "points": 1,
+      "gold": 60,
+      "wave": 105,
+      "elite": true,
+      "fireResist": 30,
+      "lightResist": -35,
+      "darkResist": 40,
+      "controlResist": 50
     }
   ],
   "waves": [
