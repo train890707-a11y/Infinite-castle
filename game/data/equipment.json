@@ -1,0 +1,658 @@
+{
+  "source": "裝備與掉落強化設計書 V1.0 §2–4、§8–10；技術架構 §2.7",
+  "revision": 1,
+  "bagCapacity": 2000,
+  "characterSlots": [
+    "weapon",
+    "armor",
+    "accessory"
+  ],
+  "facilitySlots": [
+    "core",
+    "module"
+  ],
+  "slotCapacity": 112,
+  "levelGap": 20,
+  "initialEquipmentCount": 0,
+  "coreRatio": [
+    0.9,
+    1.1
+  ],
+  "extraRatio": [
+    0.6,
+    1.4
+  ],
+  "qualities": [
+    {
+      "id": "normal",
+      "name": "普通",
+      "color": "#9ca3af",
+      "fixedFactor": 1,
+      "percentFactor": 1,
+      "extraCount": 0
+    },
+    {
+      "id": "fine",
+      "name": "優良",
+      "color": "#22c55e",
+      "fixedFactor": 1.15,
+      "percentFactor": 1,
+      "extraCount": 1
+    },
+    {
+      "id": "rare",
+      "name": "稀有",
+      "color": "#3b82f6",
+      "fixedFactor": 1.3,
+      "percentFactor": 1.1,
+      "extraCount": 1
+    },
+    {
+      "id": "epic",
+      "name": "史詩",
+      "color": "#a855f7",
+      "fixedFactor": 1.5,
+      "percentFactor": 1.2,
+      "extraCount": 2
+    },
+    {
+      "id": "legendary",
+      "name": "傳說",
+      "color": "#eab308",
+      "fixedFactor": 1.75,
+      "percentFactor": 1.3,
+      "extraCount": 3
+    },
+    {
+      "id": "mythic",
+      "name": "神話",
+      "color": "#ef4444",
+      "fixedFactor": 2,
+      "percentFactor": 1.4,
+      "extraCount": 3
+    }
+  ],
+  "categories": [
+    {
+      "id": "magic",
+      "name": "魔法",
+      "slot": "weapon"
+    },
+    {
+      "id": "art",
+      "name": "術法",
+      "slot": "weapon"
+    },
+    {
+      "id": "melee",
+      "name": "近戰",
+      "slot": "weapon"
+    },
+    {
+      "id": "spirit",
+      "name": "靈性",
+      "slot": "weapon"
+    },
+    {
+      "id": "ranged",
+      "name": "遠程",
+      "slot": "weapon"
+    },
+    {
+      "id": "light",
+      "name": "輕型",
+      "slot": "armor"
+    },
+    {
+      "id": "medium",
+      "name": "中型",
+      "slot": "armor"
+    },
+    {
+      "id": "heavy",
+      "name": "重型",
+      "slot": "armor"
+    },
+    {
+      "id": "ring",
+      "name": "戒指",
+      "slot": "accessory"
+    },
+    {
+      "id": "necklace",
+      "name": "項鍊",
+      "slot": "accessory"
+    },
+    {
+      "id": "talisman",
+      "name": "護符",
+      "slot": "accessory"
+    },
+    {
+      "id": "facilityCore",
+      "name": "設施核心",
+      "slot": "core"
+    },
+    {
+      "id": "facilityModule",
+      "name": "設施模組",
+      "slot": "module"
+    }
+  ],
+  "attributes": {
+    "attackFixed": {
+      "unit": "fixed",
+      "base": 3
+    },
+    "hpFixed": {
+      "unit": "fixed",
+      "base": 30
+    },
+    "healFixed": {
+      "unit": "fixed",
+      "base": 4.5
+    },
+    "repairFixed": {
+      "unit": "fixed",
+      "base": 4.5
+    },
+    "facilityAttackFixed": {
+      "unit": "fixed",
+      "base": 2.4
+    },
+    "durabilityFixed": {
+      "unit": "fixed",
+      "base": 54
+    },
+    "attack": {
+      "unit": "percent",
+      "base": 5
+    },
+    "attackSpeed": {
+      "unit": "percent",
+      "base": 5
+    },
+    "hp": {
+      "unit": "percent",
+      "base": 5
+    },
+    "shield": {
+      "unit": "percent",
+      "base": 5
+    },
+    "durability": {
+      "unit": "percent",
+      "base": 5
+    },
+    "basicDamage": {
+      "unit": "percent",
+      "base": 6
+    },
+    "activeDamage": {
+      "unit": "percent",
+      "base": 6
+    },
+    "passiveDamage": {
+      "unit": "percent",
+      "base": 6
+    },
+    "physicalDamage": {
+      "unit": "percent",
+      "base": 5
+    },
+    "magicDamage": {
+      "unit": "percent",
+      "base": 5
+    },
+    "pdef": {
+      "unit": "percent",
+      "base": 10
+    },
+    "mdef": {
+      "unit": "percent",
+      "base": 10
+    },
+    "physicalPen": {
+      "unit": "percent",
+      "base": 5
+    },
+    "magicPen": {
+      "unit": "percent",
+      "base": 5
+    },
+    "heal": {
+      "unit": "percent",
+      "base": 6
+    },
+    "repair": {
+      "unit": "percent",
+      "base": 6
+    },
+    "controlDuration": {
+      "unit": "percent",
+      "base": 5
+    },
+    "knockback": {
+      "unit": "percent",
+      "base": 5
+    },
+    "summonAttack": {
+      "unit": "percent",
+      "base": 6
+    },
+    "summonHp": {
+      "unit": "percent",
+      "base": 6
+    },
+    "summonSpeed": {
+      "unit": "percent",
+      "base": 5
+    },
+    "summonDuration": {
+      "unit": "percent",
+      "base": 5
+    },
+    "supportStrength": {
+      "unit": "percent",
+      "base": 3
+    },
+    "supportDuration": {
+      "unit": "percent",
+      "base": 5
+    },
+    "killGold": {
+      "unit": "percent",
+      "base": 3
+    },
+    "critRate": {
+      "unit": "pp",
+      "base": 3
+    },
+    "critDamage": {
+      "unit": "pp",
+      "base": 10
+    },
+    "controlResist": {
+      "unit": "pp",
+      "base": 5
+    },
+    "damageReduction": {
+      "unit": "pp",
+      "base": 2
+    },
+    "cooldownReduction": {
+      "unit": "pp",
+      "base": 2
+    },
+    "mpReduction": {
+      "unit": "pp",
+      "base": 3
+    },
+    "slowStrength": {
+      "unit": "pp",
+      "base": 2
+    }
+  },
+  "elementGroupStandards": {
+    "elementDamage": {
+      "unit": "percent",
+      "base": 8
+    },
+    "elementPen": {
+      "unit": "pp",
+      "base": 5
+    },
+    "elementResist": {
+      "unit": "pp",
+      "base": 5
+    }
+  },
+  "pools": {
+    "weapon": {
+      "core": [
+        "attackFixed",
+        "attack",
+        "attackSpeed",
+        "critRate",
+        "critDamage"
+      ],
+      "extra": [
+        "attack",
+        "attackSpeed",
+        "critRate",
+        "critDamage",
+        "basicDamage",
+        "activeDamage",
+        "passiveDamage",
+        "physicalDamage",
+        "magicDamage",
+        "physicalPen",
+        "magicPen",
+        "cooldownReduction",
+        "mpReduction"
+      ],
+      "pendingElementGroups": [
+        "elementDamage",
+        "elementPen"
+      ]
+    },
+    "armor": {
+      "core": [
+        "hpFixed",
+        "hp",
+        "pdef",
+        "mdef",
+        "damageReduction"
+      ],
+      "extra": [
+        "hp",
+        "damageReduction",
+        "pdef",
+        "mdef",
+        "controlResist",
+        "shield",
+        "attackSpeed",
+        "cooldownReduction",
+        "mpReduction",
+        "heal",
+        "repair"
+      ],
+      "pendingElementGroups": [
+        "elementResist"
+      ]
+    },
+    "accessory": {
+      "core": [
+        "cooldownReduction",
+        "mpReduction",
+        "critRate",
+        "critDamage",
+        "healFixed",
+        "repairFixed",
+        "killGold"
+      ],
+      "extra": [
+        "attack",
+        "attackSpeed",
+        "critRate",
+        "critDamage",
+        "physicalDamage",
+        "magicDamage",
+        "cooldownReduction",
+        "mpReduction",
+        "heal",
+        "repair",
+        "controlDuration",
+        "slowStrength",
+        "knockback",
+        "controlResist",
+        "summonAttack",
+        "summonHp",
+        "summonSpeed",
+        "summonDuration",
+        "supportStrength",
+        "supportDuration",
+        "killGold"
+      ],
+      "pendingElementGroups": [
+        "elementDamage",
+        "elementResist"
+      ]
+    },
+    "core": {
+      "core": [
+        "facilityAttackFixed",
+        "durabilityFixed",
+        "healFixed",
+        "repairFixed"
+      ],
+      "extra": [
+        "attack",
+        "attackSpeed",
+        "critRate",
+        "critDamage",
+        "physicalDamage",
+        "magicDamage",
+        "durability",
+        "pdef",
+        "mdef",
+        "damageReduction",
+        "heal",
+        "repair"
+      ],
+      "pendingElementGroups": [
+        "elementDamage"
+      ]
+    },
+    "module": {
+      "core": [
+        "attackSpeed",
+        "cooldownReduction",
+        "controlDuration",
+        "slowStrength",
+        "knockback",
+        "supportStrength",
+        "supportDuration",
+        "killGold"
+      ],
+      "extra": [
+        "attackSpeed",
+        "cooldownReduction",
+        "mpReduction",
+        "controlDuration",
+        "slowStrength",
+        "knockback",
+        "supportStrength",
+        "supportDuration",
+        "controlResist",
+        "killGold"
+      ],
+      "pendingElementGroups": [
+        "elementResist"
+      ]
+    }
+  },
+  "specialTemplates": [
+    {
+      "id": "SP01",
+      "name": "烈焰之心",
+      "quality": "legendary",
+      "category": "magic",
+      "exclusiveUnit": "CHR004",
+      "core": "attackFixed",
+      "intrinsicText": "火傷+10%",
+      "boss": null
+    },
+    {
+      "id": "SP02",
+      "name": "鎮魔法印",
+      "quality": "legendary",
+      "category": "art",
+      "exclusiveUnit": "CHR003",
+      "core": "attackSpeed",
+      "intrinsicText": "控制時間+10%",
+      "boss": null
+    },
+    {
+      "id": "SP03",
+      "name": "不朽屍爪",
+      "quality": "mythic",
+      "category": "melee",
+      "exclusiveUnit": "CHR017",
+      "core": "attackFixed",
+      "intrinsicText": "減傷+5pp",
+      "boss": "B004"
+    },
+    {
+      "id": "SP04",
+      "name": "鬼之終焉",
+      "quality": "mythic",
+      "category": "spirit",
+      "exclusiveUnit": "CHR019",
+      "core": "attackFixed",
+      "intrinsicText": "敵HP<50%時該次傷害ATK+22.5%",
+      "boss": "B006"
+    },
+    {
+      "id": "SP05",
+      "name": "不滅之羽",
+      "quality": "mythic",
+      "category": "magic",
+      "exclusiveUnit": "CHR020",
+      "core": "attackFixed",
+      "intrinsicText": "火傷+15%",
+      "boss": null
+    },
+    {
+      "id": "SP06",
+      "name": "破軍之弓",
+      "quality": "legendary",
+      "category": "ranged",
+      "exclusiveUnit": null,
+      "core": "attackFixed",
+      "intrinsicText": "普攻傷害+10%",
+      "boss": null
+    },
+    {
+      "id": "SP07",
+      "name": "幽冥魂珠",
+      "quality": "legendary",
+      "category": "spirit",
+      "exclusiveUnit": null,
+      "core": "attackFixed",
+      "intrinsicText": "魔法傷害+10%",
+      "boss": "B003"
+    },
+    {
+      "id": "SP08",
+      "name": "守護者鎧甲",
+      "quality": "legendary",
+      "category": "heavy",
+      "exclusiveUnit": null,
+      "core": "hpFixed",
+      "intrinsicText": "減傷+3pp",
+      "boss": null
+    },
+    {
+      "id": "SP09",
+      "name": "魔導長袍",
+      "quality": "legendary",
+      "category": "light",
+      "exclusiveUnit": null,
+      "core": "mdef",
+      "intrinsicText": "CD減免+3pp",
+      "boss": null
+    },
+    {
+      "id": "SP10",
+      "name": "不滅聖鎧",
+      "quality": "mythic",
+      "category": "heavy",
+      "exclusiveUnit": null,
+      "core": "hpFixed",
+      "intrinsicText": "自身HP<50%時減傷+7.5pp",
+      "boss": "B005"
+    },
+    {
+      "id": "SP11",
+      "name": "黃金護符",
+      "quality": "legendary",
+      "category": "talisman",
+      "exclusiveUnit": null,
+      "core": "killGold",
+      "intrinsicText": "擊殺金幣+5%",
+      "boss": "B002"
+    },
+    {
+      "id": "SP12",
+      "name": "聚魔項鍊",
+      "quality": "legendary",
+      "category": "necklace",
+      "exclusiveUnit": null,
+      "core": "mpReduction",
+      "intrinsicText": "MP減免+5pp",
+      "boss": null
+    },
+    {
+      "id": "SP13",
+      "name": "天命之戒",
+      "quality": "mythic",
+      "category": "ring",
+      "exclusiveUnit": null,
+      "core": "critRate",
+      "intrinsicText": "暴率+8pp",
+      "boss": null
+    },
+    {
+      "id": "SP14",
+      "name": "生命之淚",
+      "quality": "mythic",
+      "category": "necklace",
+      "exclusiveUnit": null,
+      "core": "healFixed",
+      "intrinsicText": "治療+15%",
+      "boss": null
+    },
+    {
+      "id": "SP15",
+      "name": "破壞核心",
+      "quality": "legendary",
+      "category": "facilityCore",
+      "exclusiveUnit": null,
+      "core": "facilityAttackFixed",
+      "intrinsicText": "ATK+10%",
+      "boss": null
+    },
+    {
+      "id": "SP16",
+      "name": "堅壁核心",
+      "quality": "legendary",
+      "category": "facilityCore",
+      "exclusiveUnit": null,
+      "core": "durabilityFixed",
+      "intrinsicText": "減傷+3pp",
+      "boss": null
+    },
+    {
+      "id": "SP17",
+      "name": "生命源核",
+      "quality": "mythic",
+      "category": "facilityCore",
+      "exclusiveUnit": null,
+      "core": "healFixed",
+      "intrinsicText": "治療+15%",
+      "boss": null
+    },
+    {
+      "id": "SP18",
+      "name": "超頻模組",
+      "quality": "legendary",
+      "category": "facilityModule",
+      "exclusiveUnit": null,
+      "core": "attackSpeed",
+      "intrinsicText": "攻速+10%",
+      "boss": "B001",
+      "legacyName": "疾速模組"
+    },
+    {
+      "id": "SP19",
+      "name": "封魔模組",
+      "quality": "legendary",
+      "category": "facilityModule",
+      "exclusiveUnit": null,
+      "core": "controlDuration",
+      "intrinsicText": "控制時間+10%",
+      "boss": null
+    },
+    {
+      "id": "SP20",
+      "name": "黃金源流模組",
+      "quality": "mythic",
+      "category": "facilityModule",
+      "exclusiveUnit": null,
+      "core": "killGold",
+      "intrinsicText": "擊殺金幣+10%",
+      "boss": null
+    }
+  ]
+}
