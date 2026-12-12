@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {frontHP,frontHPText} from '../game/src/ui/front-hp.js';
+import {build} from '../game/qa/engine.js';
+const config=JSON.parse(fs.readFileSync(new URL('../game/data/initial.json',import.meta.url))),data=JSON.parse(fs.readFileSync(new URL('../game/data/enemies.json',import.meta.url)));
+const placement={1:'CHR002',2:'CHR014',4:'CHR017',6:'CHR022',8:'CHR023',12:'CHR025',7:'CHR001',3:'FAC01'};
+const settings={wave:1,mp:100,count:3,gold:'0',enemy:'E001',placement,levels:Object.fromEntries(Object.values(placement).map(id=>[id,1]))};
+const results=[],test=(name,fn)=>{try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.stack})}};
+const q=build(config,data,settings),snap=()=>q.battle.snapshot();
+test('only six independently targetable roles, sorted by actual slot',()=>{const rows=frontHP(snap(),config.units);assert.deepEqual(rows.map(r=>r.slot),[1,2,4,6,8,12]);assert.deepEqual(rows.map(r=>r.id),['CHR002','CHR014','CHR017','CHR022','CHR023','CHR025']);assert(rows.every(r=>r.alive&&r.ratio===1));});
+test('all HP sources and position match actual snapshot',()=>{const s=snap(),r=frontHP(s,config.units);for(const [i,key] of ['guard','black','zombie','tiger','turtle','golem'].entries()){assert.equal(r[i].x,s[key].x);assert.equal(r[i].hp,key==='guard'?s.defense.knightHP:s[key].hp);assert.equal(r[i].max,key==='guard'?s.defense.maxKnight:s[key].max)}});
+test('snapshot unchanged by presentation, absent roles omitted',()=>{const s=snap(),before=structuredClone(s);frontHPText(frontHP(s,config.units));assert.deepEqual(s,before);assert.deepEqual(frontHP(null,config.units),[]);assert.deepEqual(frontHP({defense:s.defense},config.units),[])});
+test('dead, damaged, max, shield separation, decimal precision',()=>{const s=snap();s.defense.knightHP=0;s.guard.alive=false;s.golem.hp=s.golem.max/2;s.golem.shield=999;s.black.hp=0.125;const r=frontHP(s,config.units);assert.equal(r[0].ratio,0);assert.equal(r[0].alive,false);assert.equal(r[5].ratio,.5);assert.equal(r[1].hp,.125);assert.match(frontHPText(r),/聖騎士 HP 0 \/ 250（失去戰力）/);assert.match(frontHPText(r),/黑無常 HP 1 \/ 220/)});
+test('live step positions, HP and deterministic unchanged battle',()=>{const other=build(config,data,settings);for(let i=0;i<1500;i++){q.battle.step();frontHPText(frontHP(snap(),config.units));other.battle.step()}assert.deepEqual(snap(),other.battle.snapshot());const r=frontHP(snap(),config.units);assert(r.some(x=>x.x!==config.slots.find(s=>s.id===x.slot).x));});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

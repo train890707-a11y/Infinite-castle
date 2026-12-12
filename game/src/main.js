@@ -1,3 +1,4 @@
+import {frontHP,frontHPText,frontLaneHeight,drawFrontLanes} from "./ui/front-hp.js?v=02520r1";
 import {curseState} from "./battle/curse.js?v=02510";
 import {forbiddenState} from "./battle/forbidden.js?v=02510";
 import {precisionFocus} from "./battle/archer.js?v=02510";
@@ -60,21 +61,29 @@ let plan=[],receipt=null;const collectorLevel=g=>Object.values(g.placement).incl
 const names={home:'戰前',deploy:'部署',characters:'角色',facilities:'設施',equipment:'裝備',base:'據點',more:'更多'};
 const kind={character:'角色',facility:'設施',any:'通用'};
 function draw(){
- const cv=$('field'),ctx=cv.getContext('2d');if(!ctx)return;
- const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
- const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(w*d);cv.height=Math.round(h*d);ctx.setTransform(cv.width/w,0,0,cv.height/h,0,0);
+ const snap=demo?.snapshot(),hpRows=frontHP(snap,config.units);$('frontHP').textContent=frontHPText(hpRows);const cv=$('field'),ctx=cv.getContext('2d');if(!ctx)return;
+ const w=cv.clientWidth;if(!w)return;
+ const ratio=getComputedStyle(cv).aspectRatio.split("/").map(Number),h=Math.round(w/(ratio[0]/(ratio[1]||1)));if(!h)return;
+ const totalHeight=h+frontLaneHeight(hpRows);cv.style.height=hpRows.length?totalHeight+"px":"";
+ const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(w*d);cv.height=Math.round(totalHeight*d);ctx.setTransform(cv.width/w,0,0,cv.height/totalHeight,0,0);
  ctx.fillStyle='#203249';ctx.fillRect(0,0,w,h);
  const px=x=>w*(.05+.9*x/100);
  ctx.fillStyle='#344960';ctx.fillRect(0,h*.73,w,h*.27);
  ctx.font='12px system-ui';ctx.fillStyle='#dce8f5';ctx.textAlign='center';
  for(const [x,t] of [[10,'核心'],[30,'後衛'],[50,'前衛'],[80,'進場區']])ctx.fillText(t,px(x),15);
  ctx.fillStyle='#a5bfd7';ctx.fillRect(px(0)-9,h*.36,18,h*.37);const baseHit=demo?.snapshot().defense?.events.filter(e=>e.target==='base').at(-1);if(baseHit){ctx.fillStyle='#ee6666';ctx.fillText(baseHit.damage.toFixed(1),px(0)+12,h*.30)}
- const s=game.snapshot();for(const slot of config.slots.filter(a=>s.unlocked.includes(a.id))){
+ const s=game.snapshot();$('knightHP').hidden=!(Object.values(s.draft||s.placement).includes('CHR002'));for(const slot of config.slots.filter(a=>s.unlocked.includes(a.id))){
  const id=(s.draft||s.placement)[slot.id],u=config.units.find(a=>a.id===id);
- const gx=demo?.snapshot().guard;const xx=gx?.slot===slot.id?gx.x:slot.x;const y=h*(u?.kind==='facility'?.38:.62);ctx.fillStyle=gx?.slot===slot.id&&gx.alive===false?'#555':u?(u.kind==='facility'?'#e5b75f':'#75b5df'):'#607187';ctx.fillRect(px(xx)-8,y-8,16,16);
- ctx.fillStyle='#edf4ff';ctx.font='11px system-ui';ctx.fillText(u?u.name:'空格',px(xx),y+20);if(game.snapshot().placement[slot.id]==='CHR024'){for(const pet of demo?.snapshot().summons?.units??[]){ctx.fillStyle='#b7a0df';ctx.fillRect(px(pet.x)-5,y-35,10,10);ctx.fillStyle='#67d391';ctx.fillRect(px(pet.x)-10,y-40,20*pet.hp/pet.max,3)}}const rockInfo=demo?.snapshot().golem;if(rockInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(rockInfo.x)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(rockInfo.x)-12,y-15,24*rockInfo.hp/rockInfo.max,4);ctx.fillStyle='#83d4ff';ctx.fillRect(px(rockInfo.x)-12,y-20,24*rockInfo.shield/rockInfo.max,3);ctx.fillText('能量 '+rockInfo.energy,px(rockInfo.x),y-25)}const turtleInfo=demo?.snapshot().turtle;if(turtleInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(turtleInfo.x)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(turtleInfo.x)-12,y-15,24*turtleInfo.hp/turtleInfo.max,4)}const tigerInfo=demo?.snapshot().tiger;if(tigerInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(tigerInfo.x)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(tigerInfo.x)-12,y-15,24*tigerInfo.hp/tigerInfo.max,4)}const zombieInfo=demo?.snapshot().zombie;if(zombieInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(zombieInfo.x)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(zombieInfo.x)-12,y-15,24*zombieInfo.hp/zombieInfo.max,4)}const blackInfo=demo?.snapshot().black;if(blackInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(xx)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(xx)-12,y-15,24*blackInfo.hp/blackInfo.max,4)}const wallInfo=demo?.snapshot().barrier;if(wallInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(xx)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(xx)-12,y-15,24*wallInfo.hp/wallInfo.max,4);if(!wallInfo.hp){ctx.fillStyle='#888';ctx.fillRect(px(xx)-8,y-8,16,16);ctx.fillText('重建 '+Math.ceil(Math.max(0,wallInfo.rebuildAt-demo.snapshot().time)/1000)+'s',px(xx),y-20)}}if(gx?.slot===slot.id&&demo?.snapshot().defense){const dd=demo.snapshot().defense;ctx.fillStyle='#422c2c';ctx.fillRect(px(xx)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(xx)-12,y-15,24*dd.knightHP/dd.maxKnight,4);if(dd.ward>0){ctx.fillStyle='#83d4ff';ctx.fillRect(px(xx)-12,y-20,24*dd.ward/dd.maxWard,3)}if(dd.events.some(e=>e.target==='knight')){ctx.fillStyle='#ee6666';ctx.fillRect(px(xx)-8,y-8,16,16);ctx.fillText(dd.events.filter(e=>e.target==='knight').at(-1).damage.toFixed(1),px(xx),y-25)}}
+ if(hpRows.some(r=>r.slot===slot.id))continue; // front roles are drawn once in reserved visual rows
+ const xx=slot.x;const y=h*(u?.kind==='facility'?.38:.62);ctx.fillStyle=u?(u.kind==='facility'?'#e5b75f':'#75b5df'):'#607187';ctx.fillRect(px(xx)-8,y-8,16,16);
+ ctx.fillStyle='#edf4ff';ctx.font='11px system-ui';ctx.fillText(u?u.name:'空格',px(xx),y+20);if(game.snapshot().placement[slot.id]==='CHR024'){for(const pet of demo?.snapshot().summons?.units??[]){ctx.fillStyle='#b7a0df';ctx.fillRect(px(pet.x)-5,y-35,10,10);ctx.fillStyle='#67d391';ctx.fillRect(px(pet.x)-10,y-40,20*pet.hp/pet.max,3)}}const wallInfo=demo?.snapshot().barrier;if(wallInfo?.slot===slot.id){ctx.fillStyle='#422c2c';ctx.fillRect(px(xx)-12,y-15,24,4);ctx.fillStyle='#67d391';ctx.fillRect(px(xx)-12,y-15,24*wallInfo.hp/wallInfo.max,4);if(!wallInfo.hp){ctx.fillStyle='#888';ctx.fillRect(px(xx)-8,y-8,16,16);ctx.fillText('重建 '+Math.ceil(Math.max(0,wallInfo.rebuildAt-demo.snapshot().time)/1000)+'s',px(xx),y-20)}}
  }
  if(demo){const snap=demo.snapshot();for(const e of snap.enemies){const y=h*(.40+(e.id%4)*.10);ctx.fillStyle=e.abyss?'#a58bd6':(e.burn||e.talismanBurn)?'#f08b42':'#df927b';ctx.beginPath();ctx.arc(px(e.x),y,e.template.boss?15:6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#422c2c';ctx.fillRect(px(e.x)-9,y-12,18,3);ctx.fillStyle='#67d391';ctx.fillRect(px(e.x)-9,y-12,18*e.hp/e.maxHp,3);}const boss=snap.enemies.find(e=>e.template.boss);if(boss){ctx.fillStyle='#422c2c';ctx.fillRect(w*.2,24,w*.6,8);ctx.fillStyle='#df7666';ctx.fillRect(w*.2,24,w*.6*boss.hp/boss.maxHp,8);ctx.fillStyle='#fff';ctx.fillText('窮奇 '+Math.ceil(boss.hp)+' / '+Math.ceil(boss.maxHp),w*.5,47)}for(const a of [...snap.events,...(snap.magic?.events||[]),...(snap.burnEvents||[])]){const y=h*(.40+(a.id%4)*.10);ctx.strokeStyle=a.burn?'#f08b42':'#e5cf83';ctx.beginPath();ctx.moveTo(px(a.x),h*(a.slot===3?.38:.62));ctx.lineTo(px(a.targetX),y);ctx.stroke();ctx.fillStyle=a.abyss?'#c6a6ff':a.burn?'#ff9b45':'#fff1a8';ctx.fillText(a.damage.toFixed(1),px(a.targetX),y-18-(a.slot%4)*10);}}
+ drawFrontLanes(ctx,hpRows,w,h,px,r=>{
+   if(r.id==='CHR025'){const rock=snap.golem;return {label:'能量 '+rock.energy,shieldRatio:rock.shield/rock.max}}
+   if(r.id==='CHR002'){const dd=snap.defense,hit=dd.events.filter(e=>e.target==='knight').at(-1);return {label:hit?'受傷 '+hit.damage.toFixed(1):'',hit:!!hit,shieldRatio:dd.ward/dd.maxWard}}
+   return {};
+ });
 }
 function act(a){if(phase!=='home'||importing)return false;if(!game.dispatch(a)){$('notice').textContent='操作不合法：請先移除重複單位，或確認格位資格。';return false}if(['save','mode','next','farm','upgrade','resetLevel','purchaseUnit','purchaseSlot'].includes(a.type))persist();render();return true}
 function button(text,fn,disabled=false){const b=document.createElement('button');b.textContent=text;b.disabled=disabled;b.onclick=fn;return b}
