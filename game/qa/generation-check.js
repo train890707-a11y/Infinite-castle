@@ -1,0 +1,23 @@
+import {weightedIndex,sampleQuality,sampleCategory,triangularRatio,sampleCore,sampleSpecial,sampleDistinct} from '../src/equipment/generation.js?v=02570';
+export function generationChecks(data){const results=[];const check=(name,fn)=>{try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const near=(a,b)=>{if(Math.abs(a-b)>1e-12)throw Error(`${a} != ${b}`)};const bad=fn=>{try{fn()}catch{return}throw Error('expected rejection')};
+check('權重邊界及零權重',()=>eq([0,.249999,.25,.999999].map(u=>weightedIndex([1,0,3],u)),[0,0,2,2]));
+check('非法權重及抽樣值',()=>{for(const w of [[],[0],[-1,2],[1.1]])bad(()=>weightedIndex(w,0));for(const u of [-1,1,NaN])bad(()=>weightedIndex([1],u))});
+check('一般品質區間',()=>eq([0,.5,.8,.93,.98,.997].map(u=>sampleQuality(data,'general',1n,u)),['normal','fine','rare','epic','legendary','mythic']));
+check('大型Boss零普通品質',()=>eq(sampleQuality(data,'largeBoss',1n,0),'fine'));
+check('Wave成長改變品質區間',()=>eq(sampleQuality(data,'general',10000n,.9),'epic'));
+check('13類精確權重',()=>{const count={};for(let i=0;i<1500;i++){const id=sampleCategory(data,(i+.5)/1500);count[id]=(count[id]??0)+1}eq(Object.values(count),[81,81,81,81,81,135,135,135,130,130,130,150,150])});
+check('三角分布下界及眾數',()=>{near(triangularRatio(.9,1.1,0),.9);near(triangularRatio(.9,1.1,.5),1)});
+check('三角分布對稱及四分位',()=>{near(triangularRatio(.6,1.4,.125),.8);near(triangularRatio(.6,1.4,.875),1.2);near(triangularRatio(.6,1.4,.1)+triangularRatio(.6,1.4,.9),2)});
+check('三角分布期望與範圍',()=>{let sum=0;for(let i=0;i<1000;i++){const r=triangularRatio(.6,1.4,(i+.5)/1000);if(r<.6||r>1.4)throw Error('out of range');sum+=r}near(sum/1000,1)});
+check('一般核心五類均等池',()=>{for(const c of data.categories){const p=data.pools[c.slot].core;eq(p.map((_,i)=>sampleCore(data,c.id,(i+.5)/p.length,.5).kind),p)}});
+check('特殊核心固定且倍率獨立',()=>{for(const t of data.specialTemplates)eq(sampleCore(data,t.category,.99,.5,t.id),{kind:t.core,ratio:1})});
+check('非Boss來源不生成特殊',()=>{for(const s of ['elite','clear','shop','craft','challenge'])eq(sampleSpecial(data,s,'mythic','B001',0,0,0),null)});
+check('傳說10%神話20%邊界',()=>{eq(sampleSpecial(data,'ordinaryBoss','legendary','B001',.1,0,0),null);eq(sampleSpecial(data,'largeBoss','mythic','B005',.2,0,0),null);if(!sampleSpecial(data,'ordinaryBoss','legendary','B001',.099,0,0)||!sampleSpecial(data,'largeBoss','mythic','B005',.199,0,0))throw Error('missing special')});
+check('普通品質不生成特殊',()=>eq(sampleSpecial(data,'ordinaryBoss','epic','B001',0,0,0),null));
+check('共用70%與專屬30%邊界',()=>{const get=u=>data.specialTemplates.find(t=>t.id===sampleSpecial(data,'ordinaryBoss','legendary','B001',0,u,0));eq(get(.699999).boss,null);eq(get(.7).boss,'B001')});
+check('專屬空池回同品質共用',()=>{const t=data.specialTemplates.find(t=>t.id===sampleSpecial(data,'ordinaryBoss','mythic','B001',0,.9,0));eq([t.quality,t.boss],['mythic',null])});
+check('首通與死亡來源同規則',()=>eq(sampleSpecial(data,'largeBossFirst','mythic','B005',0,.9,0),sampleSpecial(data,'largeBoss','mythic','B005',0,.9,0)));
+check('共用池等權覆蓋',()=>{const p=data.specialTemplates.filter(t=>t.quality==='legendary'&&t.boss===null);eq(p.map((_,i)=>sampleSpecial(data,'ordinaryBoss','legendary','B001',0,0,(i+.5)/p.length)),p.map(t=>t.id))});
+check('無放回抽樣不修改來源',()=>{const p=['a','b','c'];eq(sampleDistinct(p,[0,0,0]),p);eq(p,['a','b','c']);eq(sampleDistinct(p,[.99,.99,.99]),['c','b','a'])});
+check('非法池及模板拒絕',()=>{bad(()=>sampleDistinct(['a','a'],[0]));bad(()=>sampleDistinct(['a'],[0,0]));bad(()=>sampleCore(data,'magic',0,0,'missing'));bad(()=>sampleSpecial(data,'unknown','mythic','B001',0,0,0));bad(()=>triangularRatio(1,0,0))});
+const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results}}

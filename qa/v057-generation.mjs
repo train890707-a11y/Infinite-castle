@@ -1,0 +1,1 @@
+import fs from 'node:fs';import {generationChecks} from '../game/qa/generation-check.js';const r=generationChecks(JSON.parse(fs.readFileSync(new URL('../game/data/equipment.json',import.meta.url),'utf8')));console.log(JSON.stringify(r,null,2));if(r.failed)process.exitCode=1;
