@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {attacks} from '../game/src/battle/attacks.js';
+import {validate} from '../game/src/core/validate.js';
+import {growth} from '../game/src/core/upgrades.js';
+import {createController} from '../game/src/core/controller.js';
+const config=validate(JSON.parse(fs.readFileSync(new URL('../game/data/initial.json',import.meta.url),'utf8')));
+const create=(x=30,scale=null,auras=null)=>attacks({2:'CHR030'},[{id:2,x}],null,scale,null,auras);
+const enemy=(id,x,kind='G',hp=1000)=>({id,x,hp,template:{kind,pdef:0,mdef:0}});
+const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+test('unique data and counts',()=>{assert.deepEqual(config.units.filter(u=>u.id==='CHR030'),[{id:'CHR030',name:'魔法學院教授',kind:'character',wave:200,cost:0,challenge:'魔法學院高階考核'}]);assert.equal(config.units.filter(u=>u.kind==='character').length,30);assert.equal(config.units.filter(u=>u.kind==='facility').length,11)});
+test('challenge-only: purchase rejected before and after W200, gold unchanged',()=>{for(const highest of [0n,199n,200n,201n,500n]){const gold=1000000n,c=createController(config,null,{highest,gold,wave:highest+1n});c.dispatch({type:'open',page:'characters'});assert.equal(c.dispatch({type:'purchaseUnit',id:'CHR030'}),false);assert.equal(c.snapshot().gold,gold);assert.equal(c.snapshot().owned.includes('CHR030'),false)}});
+test('closest to base, single target',()=>{const a=create(),near=enemy(3,5),mid=enemy(1,30,'F',20),far=enemy(2,60);a.step(0,[far,mid,near]);eq(near.hp,988);eq(mid.hp,20);eq(far.hp,1000)});
+test('ground flying spirit each legal',()=>{for(const k of ['G','F','S']){const a=create(),e=enemy(1,40,k);a.step(0,[e]);eq(e.hp,988)}});
+test('range 65 inclusive, dead/invalid targets excluded',()=>{const a=create(),e=enemy(1,95,'S'),out=enemy(2,95.01),dead=enemy(3,5,'G',0),bad=enemy(4,1,'X');a.step(0,[out,dead,bad,e]);eq(e.hp,988);eq(out.hp,1000);eq(bad.hp,1000)});
+test('ranged legal from all character positions',()=>{for(const x of [10,30,50]){const a=create(x),e=enemy(1,x+10);a.step(0,[e]);assert.equal(a.snapshot().hits,1);eq(e.hp,988)}});
+test('no target does not consume cooldown; 2000ms interval',()=>{const a=create(),e=enemy(1,40);a.step(0,[]);a.step(20,[e]);a.step(2019,[e]);assert.equal(a.snapshot().hits,1);a.step(2020,[e]);assert.equal(a.snapshot().hits,2)});
+test('stable ID tie',()=>{const a=create(),e=enemy(1,40),f=enemy(2,40);a.step(0,[f,e]);eq(e.hp,988);eq(f.hp,1000)});
+test('100% ATK magic defense only, no elemental resistance',()=>{const a=create(),e=enemy(1,40);Object.assign(e.template,{pdef:900,mdef:100,fireResist:100,windResist:100,darkResist:100});a.step(0,[e]);eq(e.hp,994)});
+test('existing poison, abyss and weakness',()=>{const a=create(),e=enemy(1,40);e.template.mdef=100;e.poisonUntil=e.abyssUntil=e.weakUntil=2000;a.step(20,[e]);eq(1000-e.hp,12*100/180*1.1)});
+test('real growth and existing attack/speed buffs',()=>{const g=growth({CHR030:21n}),a=create(30,g,{buff:()=>({atk:1.5,speed:2})}),e=enemy(1,40);a.step(0,[e]);eq(1000-e.hp,12*g.g('CHR030')*1.5);a.step(999,[e]);assert.equal(a.snapshot().hits,1);a.step(1000,[e]);assert.equal(a.snapshot().hits,2)});
+test('kill exactly once',()=>{const a=create(),e=enemy(1,40,'G',1);a.step(0,[e]);a.step(2000,[e]);assert.equal(a.snapshot().kills,1);assert.equal(a.snapshot().hits,1)});
+test('default 5% crit and 150% multiplier, deterministic 1000 hits',()=>{const a=create(),e=enemy(1,40,'G',1e9);let seed=123456789,n=0;for(let i=0;i<1000;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const crit=(seed>>>0)/4294967296<.05;a.step(i*2000,[e]);const hit=a.snapshot().events.at(-1);assert.equal(hit.crit,crit);eq(hit.damage,crit?18:12);n+=Number(crit)}assert.ok(n>0&&n<1000);console.error(`crits ${n}/1000`)});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

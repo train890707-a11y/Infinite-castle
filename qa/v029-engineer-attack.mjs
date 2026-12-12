@@ -9,7 +9,7 @@ const create=(x=30,scale=null,auras=null)=>attacks({2:'CHR028'},[{id:2,x}],null,
 const enemy=(id,x,kind='G',hp=1000)=>({id,x,hp,template:{kind,pdef:0,mdef:0}});
 const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
-test('unique data and counts',()=>{assert.deepEqual(config.units.filter(u=>u.id==='CHR028'),[{id:'CHR028',name:'結界工程師',kind:'character',wave:120,cost:32000}]);assert.equal(config.units.filter(u=>u.kind==='character').length,29);assert.equal(config.units.filter(u=>u.kind==='facility').length,11)});
+test('unique data and counts',()=>{assert.deepEqual(config.units.filter(u=>u.id==='CHR028'),[{id:'CHR028',name:'結界工程師',kind:'character',wave:120,cost:32000}]);assert.equal(config.units.filter(u=>u.kind==='character').length,30);assert.equal(config.units.filter(u=>u.kind==='facility').length,11)});
 test('purchase requires highest cleared W120 and 32000 gold',()=>{for(const [highest,gold,want] of [[119n,32000n,false],[120n,31999n,false],[120n,32000n,true]]){const c=createController(config,null,{highest,gold,wave:121n});c.dispatch({type:'open',page:'characters'});assert.equal(c.dispatch({type:'purchaseUnit',id:'CHR028'}),want);assert.equal(c.snapshot().gold,want?0n:gold);assert.equal(c.snapshot().owned.includes('CHR028'),want)}});
 test('closest to base, single target',()=>{const a=create(),near=enemy(3,5),mid=enemy(1,30,'F',20),far=enemy(2,60);a.step(0,[far,mid,near]);eq(near.hp,994);eq(mid.hp,20);eq(far.hp,1000)});
 test('ground flying spirit each legal',()=>{for(const k of ['G','F','S']){const a=create(),e=enemy(1,40,k);a.step(0,[e]);eq(e.hp,994)}});

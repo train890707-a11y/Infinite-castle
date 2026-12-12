@@ -285,6 +285,14 @@
       "wave": 500,
       "cost": 0,
       "challenge": "禁術研究所"
+    },
+    {
+      "id": "CHR030",
+      "name": "魔法學院教授",
+      "kind": "character",
+      "wave": 200,
+      "cost": 0,
+      "challenge": "魔法學院高階考核"
     }
   ],
   "slots": [
