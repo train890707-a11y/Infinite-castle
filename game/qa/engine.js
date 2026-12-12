@@ -16,12 +16,12 @@ import {swordState} from '../src/battle/sword.js?v=02510qa';
 import {aura} from '../src/battle/aura.js?v=02510qa';
 import {barrier,barrierTest} from '../src/battle/barrier.js?v=02510qa';
 import {numbers} from '../src/utils/numbers.js?v=02510qa';
-import {schedule,simulation,test} from '../src/battle/spawn.js?v=02530qa';
+import {schedule,simulation,test} from '../src/battle/spawn.js?v=02540qa';
 import {attacks,attackTest} from '../src/battle/attacks.js?v=02510qa';
 import {knight,meleeTest} from '../src/battle/knight.js?v=02510qa';
 import {defense,defenseTest} from '../src/battle/defense.js?v=02510qa';
-import {skills,skillTest} from '../src/battle/skills.js?v=02510qa';
-import {rewards,outcome,rewardTest} from '../src/battle/rewards.js?v=02530qa';
+import {skills,skillTest} from '../src/battle/skills.js?v=02540qa';
+import {rewards,outcome,rewardTest} from '../src/battle/rewards.js?v=02540qa';
 import {upgrades,growth,upgradeTest} from '../src/core/upgrades.js?v=02510qa';
 export function build(config,enemyData,settings){
 const placement=settings.placement, slots=config.slots, levels=Object.fromEntries(Object.entries(settings.levels).map(([k,v])=>[k,BigInt(v)]));

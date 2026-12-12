@@ -1,5 +1,5 @@
 import {frontHP,frontHPText,frontLaneHeight,drawFrontLanes} from "../src/ui/front-hp.js?v=02520r1qa";
-import {build} from './engine.js?v=02530qa';
+import {build} from './engine.js?v=02540qa';
 import {qaStore} from './store.js?v=02510qa';
 const $=id=>document.getElementById(id),store=await qaStore(),log=[];let session=null,timer=null,last=0,settings=null,closed=false;
 const record=(type,data)=>{log.push({type,data});if(log.length>2000)log.shift();$('log').textContent=JSON.stringify(log.slice(-40),null,1)};

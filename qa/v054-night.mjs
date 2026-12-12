@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {nightField} from '../game/src/battle/night.js';
+import {skills} from '../game/src/battle/skills.js';
+import {build} from '../game/qa/engine.js';
+import {schedule} from '../game/src/battle/spawn.js';
+const cfg=JSON.parse(fs.readFileSync('game/data/initial.json')),data=JSON.parse(fs.readFileSync('game/data/enemies.json')),t=data.bosses.find(x=>x.id==='B006');
+const e=(extra={})=>({id:1,template:t,hp:t.hp,maxHp:t.hp,x:60,...extra}),eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`),results=[];
+function test(name,fn){try{results.push({name,pass:true,details:fn()})}catch(err){results.push({name,pass:false,error:err.stack})}}
+test('range and exact duration',()=>{const n=nightField(),a=e({x:60.001});n.step(20,[a]);eq(n.factor(20),1);a.x=60;n.step(40,[a]);assert.equal(a.nightAt,40);eq(n.factor(40),.2);eq(n.factor(15039),.2);eq(n.factor(15040),1)});
+test('40s cooldown exact',()=>{const n=nightField(),a=e();n.step(20,[a]);assert.equal(a.nightNext,40020);n.step(40019,[a]);assert.equal(a.nightAt,20);n.step(40020,[a]);assert.equal(a.nightAt,40020)});
+test('phase 3 new cooldown only, no rescale of running cooldown',()=>{const n=nightField(),a=e();n.step(20,[a]);a.chaosPhase=3;n.step(28020,[a]);assert.equal(a.nightNext,40020);n.step(40020,[a]);assert.equal(a.nightNext,68020);const b=e({chaosPhase:3});nightField().step(20,[b]);assert.equal(b.nightNext,28020)});
+for(const k of ['stunUntil','rootUntil','silenceUntil'])test(k+' blocks new activation',()=>{const n=nightField(),a=e({[k]:100});n.step(80,[a]);assert.equal(a.nightAt,undefined);n.step(100,[a]);assert.equal(a.nightAt,100)});
+test('dead and other enemies do not cast',()=>{const n=nightField();n.step(20,[e({hp:0}),e({template:data.bosses[0]})]);eq(n.factor(20),1)});
+test('nonstack, refresh, persists after source death',()=>{const n=nightField(),a=e(),b=e({id:2});n.step(20,[a]);n.step(40,[a,b]);eq(n.factor(40),.2);assert.equal(n.snapshot(40).until,15040);a.hp=b.hp=0;n.step(60,[]);eq(n.factor(60),.2);eq(n.factor(15040),1)});
+test('natural regeneration, soul regen multiplier and expiry',()=>{const s=skills({},[],null,null,'manual',null,null,null,null,null,{regen:()=>1.3,count:()=>0},null,null,null,null,null,null,null,null,null,0),a=e({x:61});s.step(20,[a]);eq(s.snapshot(20,[]).mp,.078);a.x=60;s.step(40,[a]);eq(s.snapshot(40,[]).mp,.0936);s.step(15040,[]);eq(s.snapshot(15040,[]).mp,.1716)});
+test('no direct MP deduction, cost unchanged, capacity unchanged',()=>{const s=skills({1:'CHR001'},[{id:1,x:30}],null,null),a=e();s.step(20,[a]);const v=s.snapshot(20,[a]);eq(v.mp,50.012);eq(v.capacity,100);assert.equal(s.cast(1,20,[a]),true);eq(s.snapshot(20,[a]).mp,30.012)});
+test('real QA W1 empty, exact activation and 20ms regen boundary',()=>{const {battle:b}=build(cfg,data,{wave:1,enemy:'B006',count:1,mp:0,gold:'0',placement:{},levels:{}});let prev=b.snapshot();while(!prev.done){b.step();const s=b.snapshot();if(s.magic.night?.factor===.2){assert.equal(s.time,16000);eq(s.magic.mp-prev.magic.mp,.012);eq(prev.magic.mp,47.94);assert.equal(s.enemies[0].nightNext,56000);return {before:{time:prev.time,mp:prev.magic.mp},after:{time:s.time,mp:s.magic.mp,night:s.magic.night,next:s.enemies[0].nightNext}}}prev=s}throw Error('no field')});
+test('ordinary waves unchanged',()=>{for(let w=1;w<=50;w++)assert(!schedule(data,w).some(p=>p.template.id==='B006'));assert.throws(()=>schedule(data,51))});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

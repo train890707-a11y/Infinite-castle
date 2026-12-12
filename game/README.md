@@ -174,3 +174,6 @@ Dot 正式發布前隔離 Chrome 發現格4殭屍與格12水晶魔像在同一 x
 
 ## V0.2.53 — B002 萬物吞噬
 QA 選「QA 饕餮＋骷髏（吞噬測試）」、W1、數量20（骷髏數，另有一名饕餮）、金幣0、MP100、僅格7魔導砲Lv30。32200ms 吞噬實例12，回血21.475196855907598（受缺血量限制），dead含2–12，devoured=[12]，earned=100；devourLast與devourNext可讀。此為隔離測試人工名單，不是正式Wave100生成規則。普通W50、Schema30不變。Chrome及手機未實測。
+
+## V0.2.54 — 永夜降臨 QA（自然回魔切片）
+W1、B006 一隻、MP0、金幣0、空隊。15980ms MP47.94；16000ms x≈60 生效，MP47.952、night.until=31000、factor=0.2、nightNext=56000。每20ms 回魔由0.06降為0.012，31000ms 恢復原速。QA 狀態 JSON 的 magic.night 與 enemies[].nightAt/nightNext 可核對。主動耗魔與一次性返還未接入，既有CD不重算；正式W50及Schema30不變。
