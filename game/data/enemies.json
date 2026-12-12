@@ -357,6 +357,26 @@
       "lightResist": -20,
       "darkResist": 20,
       "controlResist": 20
+    },
+    {
+      "id": "E020",
+      "name": "哭泣女",
+      "kind": "S",
+      "hp": 130,
+      "atk": 8,
+      "pdef": 20,
+      "mdef": 30,
+      "speed": 4,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 20,
+      "wave": 75,
+      "fireResist": 0,
+      "waterResist": 20,
+      "lightResist": -35,
+      "darkResist": 30,
+      "controlResist": 30
     }
   ],
   "waves": [
