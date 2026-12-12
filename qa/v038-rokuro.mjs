@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {defense} from '../game/src/battle/defense.js';
+import {build} from '../game/qa/engine.js';
+import {schedule} from '../game/src/battle/spawn.js';
+import {rewards} from '../game/src/battle/rewards.js';
+import {numbers} from '../game/src/utils/numbers.js';
+const data=JSON.parse(fs.readFileSync(new URL('../game/data/enemies.json',import.meta.url))),cfg=JSON.parse(fs.readFileSync(new URL('../game/data/initial.json',import.meta.url)));
+const t=data.enemies.find(e=>e.id==='E019');const enemy=(a={})=>({id:1,x:60,hp:130,maxHp:130,template:t,...a});
+const results=[];function test(name,fn){try{const details=fn();results.push({name,pass:true,...(details===undefined?{}:{details})})}catch(e){results.push({name,pass:false,error:e.stack})}}
+const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
+const settings={wave:70,enemy:'E019',count:1,mp:100,gold:'10000',placement:{},levels:{}};
+const qa=(s={})=>build(cfg,data,{...settings,...s}).battle;
+function advance(b,time){while(b.snapshot().time<time&&!b.snapshot().done)b.step();assert.equal(b.snapshot().time,time);return b.snapshot()}
+test('exact E019 template',()=>assert.deepEqual(t,{id:'E019',name:'轆轤首',kind:'G',hp:130,atk:12,pdef:20,mdef:20,speed:4.5,interval:1500,range:5,points:1,gold:20,wave:70,fireResist:0,lightResist:-20,darkResist:20,controlResist:20}));
+test('range boundary inclusive 60',()=>{const d=defense(null),e=enemy({x:60});d.step(20,[e]);assert.equal(d.snapshot().shield,470);assert.deepEqual(e.neckLast,{time:20,damage:30});assert.equal(e.neckNext,15020)});
+test('out of range no cooldown',()=>{const d=defense(null),e=enemy({x:60.001});d.step(20,[e]);assert.equal(e.neckNext,undefined);assert.equal(d.snapshot().shield,500);e.x=60;d.step(40,[e]);assert.equal(e.neckNext,15040)});
+test('initial skill ready, no premature or accumulated recast',()=>{const d=defense(null),e=enemy();d.step(20,[e]);d.step(15019,[e]);assert.equal(e.neckNext,15020);assert.equal(d.snapshot().events.filter(v=>v.skill==='E019').length,0);d.step(15020,[e]);assert.equal(e.neckNext,30020);assert.equal(e.neckLast.time,15020);d.step(60000,[e]);assert.equal(e.neckNext,75000);d.step(60020,[e]);assert.equal(e.neckLast.time,60000)});
+test('out of range at cooldown end waits',()=>{const d=defense(null),e=enemy();d.step(20,[e]);e.x=61;d.step(15020,[e]);assert.equal(e.neckNext,15020);e.x=59;d.step(15040,[e]);assert.equal(e.neckNext,30040)});
+for(const key of ['stunUntil','rootUntil','silenceUntil'])test(`${key} blocks until exact expiry`,()=>{const d=defense(null),e=enemy({[key]:1000});d.step(980,[e]);assert.equal(e.neckNext,undefined);d.step(1000,[e]);assert.equal(e.neckNext,16000);assert.equal(d.snapshot().shield,470)});
+test('dead enemy cannot cast',()=>{const d=defense(null),e=enemy({hp:0});d.step(20,[e]);assert.equal(e.neckNext,undefined)});
+test('other IDs never cast',()=>{for(const template of data.enemies.filter(e=>e.id!=='E019')){const d=defense(null),e=enemy({template,x:60});d.step(20,[e]);assert.equal(e.neckNext,undefined)}});
+test('two instances independent cooldown',()=>{const d=defense(null),a=enemy(),b=enemy({id:2,x:61});d.step(20,[a,b]);b.x=59;d.step(220,[a,b]);assert.equal(a.neckNext,15020);assert.equal(b.neckNext,15220);assert.equal(d.snapshot().shield,440)});
+test('shield absorption then HP overflow, no shield bypass',()=>{const d=defense(null,{hp:1000,shield:20}),e=enemy();d.step(20,[e]);assert.equal(d.snapshot().shield,0);assert.equal(d.snapshot().hp,990)});
+test('base protection same as normal damage',()=>{const d=defense(null,null,false,null,null,null,null,null,null,null,{reduction:(id,time)=>{assert.equal(id,'base');assert.equal(time,20);return .28}}),e=enemy();d.step(20,[e]);eq(d.snapshot().shield,478.4);eq(e.neckLast.damage,21.6)});
+test('attack debuff applies to skill',()=>{const d=defense(null),e=enemy({existWeakUntil:500});d.step(20,[e]);eq(e.neckLast.damage,25.5)});
+test('held knight remains held; ordinary timer independently starts half interval',()=>{let releases=0;const g={blocked:()=>true,release:()=>releases++,snapshot:()=>({slot:4,alive:true})};const d=defense(g),e=enemy({x:55});d.step(20,[e]);assert.equal(e.x,55);assert.equal(releases,0);assert.equal(d.snapshot().knightHP,250);d.step(760,[e]);assert.equal(d.snapshot().knightHP,250);d.step(770,[e]);assert.ok(d.snapshot().knightHP<250);assert.equal(d.snapshot().shield,470)});
+test('held barrier remains held; shield skill not redirected',()=>{let hits=0,releases=0;const w={blocked:()=>true,release:()=>releases++,damage:(_,a)=>{hits++;return a}};const d=defense(null,null,false,w),e=enemy({x:30});d.step(20,[e]);assert.equal(hits,0);assert.equal(releases,0);assert.equal(d.snapshot().shield,470);d.step(770,[e]);assert.equal(hits,1);assert.equal(e.x,30)});
+test('ordinary base hit timer not reset by second skill',()=>{const d=defense(null),e=enemy({x:5});d.step(20,[e]);d.step(770,[e]);assert.equal(d.snapshot().shield,458);d.step(15020,[e]);assert.deepEqual(d.snapshot().events.map(v=>v.damage),[30,12]);assert.equal(d.snapshot().shield,417);d.step(16520,[e]);assert.equal(d.snapshot().shield,405)});
+test('skill can kill base and prevents later enemy attacks',()=>{const d=defense(null,{hp:10,shield:0}),a=enemy(),b=enemy({id:2});d.step(20,[a,b]);assert.ok(d.snapshot().dead);assert.equal(b.neckLast,undefined)});
+test('range skill no move, no invulnerability or other state',()=>{const d=defense(null),e=enemy({x:50,slowUntil:10000});d.step(20,[e]);assert.equal(e.x,50);assert.equal(e.slowUntil,10000);assert.equal(e.invulnerableUntil,undefined)});
+test('judgment uses existing action gate',()=>{let calls=[];const d=defense(null,null,false,null,null,null,{add:(e,t,n,a)=>calls.push([e.id,t,n,a])}),e=enemy();d.step(20,[e]);assert.deepEqual(calls,[[1,20,1,true]])});
+test('real QA W70 unblocked first strike',()=>{const b=qa();let s;for(let i=0;i<1000;i++){b.step();s=b.snapshot();if(s.enemies[0]?.neckLast)break}const e=s.enemies[0];assert.ok(e.neckLast);eq(e.neckLast.damage,e.template.atk*2.5);eq(s.defense.shield,500-e.neckLast.damage);assert.equal(e.neckNext,s.time+15000);return {time:s.time,x:e.x,damage:e.neckLast.damage,shield:s.defense.shield,next:e.neckNext}});
+test('real QA W70 held barrier can strike and remain held',()=>{const b=qa({placement:{3:'FAC07'},levels:{FAC07:100}});let s;for(let i=0;i<2000;i++){b.step();s=b.snapshot();const e=s.enemies[0];if(e?.neckLast?.time===s.time&&s.barrier?.held?.includes(e.id)){assert.equal(e.x,30);return {time:s.time,x:e.x,damage:e.neckLast.damage,held:s.barrier.held,next:e.neckNext}}}assert.fail('no held strike')});
+test('real QA formal W70 rejected; ordinary cap stays W50',()=>assert.throws(()=>build(cfg,data,{...settings,enemy:'wave'})));
+test('W1-50 schedules unchanged',()=>{const old={...data,enemies:data.enemies.filter(e=>e.id!=='E019')};for(let w=1;w<=50;w++)assert.deepEqual(schedule(data,w),schedule(old,w));assert.throws(()=>schedule(data,51))});
+test('rewards exact multiplier',()=>{const r=rewards(numbers(),70n,[{template:t}],[1],'win',false);assert.equal(r.kill,numbers().goldFloor(70n,20n));assert.ok(r.kill>0n)});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

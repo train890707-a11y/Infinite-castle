@@ -338,6 +338,25 @@
       "lightResist": -35,
       "darkResist": 40,
       "controlResist": 30
+    },
+    {
+      "id": "E019",
+      "name": "轆轤首",
+      "kind": "G",
+      "hp": 130,
+      "atk": 12,
+      "pdef": 20,
+      "mdef": 20,
+      "speed": 4.5,
+      "interval": 1500,
+      "range": 5,
+      "points": 1,
+      "gold": 20,
+      "wave": 70,
+      "fireResist": 0,
+      "lightResist": -20,
+      "darkResist": 20,
+      "controlResist": 20
     }
   ],
   "waves": [
