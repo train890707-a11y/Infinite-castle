@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {devour} from '../game/src/battle/devour.js';
+import {simulation,schedule} from '../game/src/battle/spawn.js';
+import {rewards,outcome} from '../game/src/battle/rewards.js';
+import {numbers} from '../game/src/utils/numbers.js';
+import {build} from '../game/qa/engine.js';
+const cfg=JSON.parse(fs.readFileSync('game/data/initial.json')),data=JSON.parse(fs.readFileSync('game/data/enemies.json'));
+const b=data.bosses.find(e=>e.id==='B002'),basic=data.enemies[0],make=(id,template=basic,extra={})=>({id,template,x:50,hp:template.hp,maxHp:template.hp,...extra}),boss=(extra={})=>make(1,b,{hp:4000,...extra});
+const results=[];function test(name,fn){try{results.push({name,pass:true,details:fn()})}catch(e){results.push({name,pass:false,error:e.stack})}}
+test('nearest legal live basic target and exact heal',()=>{const e=boss(),a=make(2,basic,{x:30}),c=make(3,basic,{x:49});assert.equal(devour(e,20,[e,a,c]),c);assert.equal(e.hp,4250);assert.equal(c.hp,0);assert.equal(c.devouredBy,1);assert.equal(a.hp,100);assert.equal(e.devourNext,20020)});
+test('range inclusive and outside rejected',()=>{const e=boss(),a=make(2,basic,{x:70.001});assert.equal(devour(e,20,[e,a]),null);a.x=70;assert.equal(devour(e,20,[e,a]),a)});
+test('healing capped at max',()=>{const e=boss({hp:4990});devour(e,20,[e,make(2)]);assert.equal(e.hp,5000);assert.equal(e.devourLast.heal,10)});
+test('full/dead/non-B002 do not cast',()=>{for(const e of [boss({hp:5000}),boss({hp:0}),make(1,data.bosses[1],{hp:1})])assert.equal(devour(e,20,[e,make(2)]),null)});
+test('hard control and silence block until expiry',()=>{for(const k of ['stunUntil','rootUntil','silenceUntil']){const e=boss({[k]:100}),a=make(2);assert.equal(devour(e,99,[e,a]),null);assert.equal(devour(e,100,[e,a]),a)}});
+test('reject dead, special, elite, boss and summoned enemies',()=>{const e=boss();const a=[make(2,basic,{hp:0}),make(3,data.enemies[12]),make(4,data.enemies.find(t=>t.elite)),make(5,data.bosses[1]),make(6,basic,{summoned:true}),make(7,{...basic,summon:true})];assert.equal(devour(e,20,[e,...a]),null);assert.equal(e.devourNext,undefined);assert.equal(e.hp,4000)});
+test('cooldown is independent per boss; exact boundary',()=>{const e=boss(),a=make(2),c=make(3),other=boss({id:4});devour(e,20,[e,a]);assert.equal(devour(e,20019,[e,c]),null);assert.equal(devour(other,40,[other,make(5)]).id,5);assert.equal(devour(e,20020,[e,c]),c)});
+test('same distance uses existing instance ID convention',()=>{const e=boss(),a=make(2,basic,{x:49}),c=make(3,basic,{x:51});assert.equal(devour(e,20,[e,c,a]),a)});
+test('no ordinary kill, bounty or soul credit; releases held target',()=>{let soul=0,release=[];const guard={move(){},blocked(){return false},intercept(){},release(id){release.push(id)},snapshot(){return {}}};const combat={step(t,es){if(t===20){es[0].hp=4000;es[1].bountyUntil=1000}},snapshot(){return {kills:0,hits:0,events:[]}}};const plan=[{at:0,template:b},{at:0,template:basic}],s=simulation(plan,combat,guard,null,null,null,null,{death(){soul++}});s.step();const x=s.snapshot();assert.deepEqual(x.dead,[2]);assert.deepEqual(x.devoured,[2]);assert.deepEqual(x.bountyDead,[]);assert.equal(soul,0);assert.deepEqual(release,[2]);assert.equal(x.kills,0);assert.equal(x.enemies.length,1);assert.equal(x.enemies[0].hp,4250)});
+test('reward exclusion all settlement routes; Q retains swallowed scheduled enemy',()=>{const p=[{template:b},{template:basic}];for(const result of ['win','loss','quit']){const r=rewards(numbers(),1n,p,[1,2],result,false,0n,false,[2],[2]);assert.equal(r.kill,500n);assert.equal(r.clear,result==='win'?76n:0n)}assert.equal(rewards(numbers(),1n,p,[2],'quit',false,10n,true,[2],[2]).kill,0n)});
+test('actual QA mixed battle and deterministic replay',()=>{function run(){const x=build(cfg,data,{wave:1,enemy:'devour-fixture',count:20,mp:100,gold:'0',placement:{7:'FAC01'},levels:{FAC01:30}});for(let i=0;i<9000;i++){x.battle.step();const s=x.battle.snapshot();if(s.devoured?.length)return {time:s.time,devoured:s.devoured,dead:s.dead,kill:String(x.summary().kill),last:s.enemies.find(e=>e.template.id==='B002').devourLast};if(s.done)break}throw Error('no devour')};const a=run();assert.deepEqual(a,run());assert.equal(a.time,32200);assert.deepEqual(a.devoured,[12]);assert.equal(a.kill,'100');return a});
+test('ordinary W1–50 schedule unchanged; no W51 unlock',()=>{for(let w=1;w<=50;w++)assert(!schedule(data,w).some(p=>p.template.id==='B002'));assert.throws(()=>schedule(data,51))});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

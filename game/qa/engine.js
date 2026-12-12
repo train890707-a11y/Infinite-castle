@@ -16,12 +16,12 @@ import {swordState} from '../src/battle/sword.js?v=02510qa';
 import {aura} from '../src/battle/aura.js?v=02510qa';
 import {barrier,barrierTest} from '../src/battle/barrier.js?v=02510qa';
 import {numbers} from '../src/utils/numbers.js?v=02510qa';
-import {schedule,simulation,test} from '../src/battle/spawn.js?v=02510qa';
+import {schedule,simulation,test} from '../src/battle/spawn.js?v=02530qa';
 import {attacks,attackTest} from '../src/battle/attacks.js?v=02510qa';
 import {knight,meleeTest} from '../src/battle/knight.js?v=02510qa';
 import {defense,defenseTest} from '../src/battle/defense.js?v=02510qa';
 import {skills,skillTest} from '../src/battle/skills.js?v=02510qa';
-import {rewards,outcome,rewardTest} from '../src/battle/rewards.js?v=02510qa';
+import {rewards,outcome,rewardTest} from '../src/battle/rewards.js?v=02530qa';
 import {upgrades,growth,upgradeTest} from '../src/core/upgrades.js?v=02510qa';
 export function build(config,enemyData,settings){
 const placement=settings.placement, slots=config.slots, levels=Object.fromEntries(Object.entries(settings.levels).map(([k,v])=>[k,BigInt(v)]));
@@ -30,10 +30,10 @@ const focus=precisionFocus(),forbidden=forbiddenState();const scale=growth(level
 const guard=knight(placement,slots), wall=barrier(placement,slots,scale),black=reaper(placement,slots,scale),zom=zombie(placement,slots,scale),cat=tiger(placement,slots,scale),tort=turtle(placement,slots,scale),protect=protection(tort),rock=golem(placement,slots,scale),field=aura(placement,slots,guard,40,scale,black,zom,cat,tort,rock),judge=judgment(Object.values(placement).includes('CHR016')),pets=summons(placement,slots,scale),def=defense(guard,scale,Object.values(placement).includes('FAC06'),wall,field,black,judge,zom,cat,tort,protect,pets,rock,{baseId:config.base.id,wave:settings.wave}),sword=swordState(),fan=wind(guard,wall,black,zom,cat,tort,pets,rock),soul=souls(Object.values(placement).includes('CHR015')),curse=curseState(),birdSlot=slots.find(s=>placement[s.id]==='CHR020'),bird=birdSlot?phoenix(def,field,birdSlot.id,scale,curse):null,dragon=Object.values(placement).includes('CHR021')?dragonField():null,magic=skills(placement,slots,guard,def,'manual',scale,field,sword,fan,black,soul,judge,zom,bird,dragon,cat,tort,protect,pets,rock,settings.mp,focus,forbidden,curse);
 const boss=schedule(enemyData,50).find(x=>x.template.boss).template;
 const template=[...enemyData.enemies,boss,...(enemyData.bosses??[])].find(x=>x.id===settings.enemy);
-if(settings.enemy!=='wave'&&!template)throw Error('未知敵人');
+if(settings.enemy!=='wave'&&settings.enemy!=='devour-fixture'&&!template)throw Error('未知敵人');
 const w=settings.wave, g=((w+19)/20)**1.5;
-const raw=settings.enemy==='wave'?schedule(enemyData,w):Array.from({length:settings.count},(_,i)=>({at:i*200,template}));
+const raw=settings.enemy==='devour-fixture'?[{at:0,template:enemyData.bosses.find(e=>e.id==='B002')},...Array.from({length:settings.count},(_,i)=>({at:200+i*200,template:enemyData.enemies.find(e=>e.id==='E001')}))]:settings.enemy==='wave'?schedule(enemyData,w):Array.from({length:settings.count},(_,i)=>({at:i*200,template}));
 const plan=raw.map(p=>({...p,template:{...p.template,hp:p.template.hp*g,atk:p.template.atk*g}}));
 const battle=simulation(plan,attacks(placement,slots,guard,scale,def,field,sword,fan,black,judge,zom,cat,tort,rock,focus,forbidden,curse),guard,def,magic,wall,black,soul,zom,cat,tort,pets,rock);
-return {battle,plan,engineering:()=>field.engineeringSnapshot(battle.snapshot().time),focus:()=>Object.values(placement).includes("CHR027")?focus.snapshot(battle.snapshot().time):null,summary(result='quit'){const s=battle.snapshot();return rewards(numbers(),BigInt(w),plan,s.dead,result,false,Object.values(placement).includes('FAC15')?levels.FAC15??1n:0n,Object.values(placement).includes('CHR026'),s.bountyDead)}};
+return {battle,plan,engineering:()=>field.engineeringSnapshot(battle.snapshot().time),focus:()=>Object.values(placement).includes("CHR027")?focus.snapshot(battle.snapshot().time):null,summary(result='quit'){const s=battle.snapshot();return rewards(numbers(),BigInt(w),plan,s.dead,result,false,Object.values(placement).includes('FAC15')?levels.FAC15??1n:0n,Object.values(placement).includes('CHR026'),s.bountyDead,s.devoured)}};
 }
