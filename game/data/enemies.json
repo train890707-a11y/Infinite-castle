@@ -281,6 +281,25 @@
       "lightResist": -35,
       "darkResist": 30,
       "controlResist": 30
+    },
+    {
+      "id": "E016",
+      "name": "飛頭鬼",
+      "kind": "F",
+      "hp": 120,
+      "atk": 12,
+      "pdef": 10,
+      "mdef": 20,
+      "speed": 5.5,
+      "interval": 1500,
+      "range": 15,
+      "points": 1,
+      "gold": 20,
+      "wave": 55,
+      "fireResist": 0,
+      "lightResist": -35,
+      "darkResist": 30,
+      "controlResist": 20
     }
   ],
   "waves": [
