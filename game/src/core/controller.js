@@ -47,7 +47,7 @@ export function createController(config,up=null,restored=null){
         if(!state.draft)return false;
         const slot=slots.find(s=>s.id===action.slot&&state.unlocked.includes(s.id));
         const unit=units.find(u=>u.id===action.unit);
-        if(!slot|| (action.unit!==""&&(!unit||!state.owned.includes(unit.id)||(slot.kind!=='any'&&unit.kind!==slot.kind))))return false;
+        if(!slot|| (action.unit!==""&&(!unit||!state.owned.includes(unit.id)||(slot.kind!=='any'&&unit.kind!==slot.kind)||(unit.id==='CHR028'&&slot.x!==30))))return false;
         if(unit&&Object.entries(state.draft).some(([k,v])=>k!==String(slot.id)&&v===unit.id))return false;
         state.draft[slot.id]=action.unit;return true;
       }

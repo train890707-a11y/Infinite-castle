@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {aura} from '../game/src/battle/aura.js';
+import {defense} from '../game/src/battle/defense.js';
+import {skills} from '../game/src/battle/skills.js';
+import {attacks} from '../game/src/battle/attacks.js';
+import {growth} from '../game/src/core/upgrades.js';
+const slots=[{id:2,x:30},{id:3,x:30},{id:4,x:10},{id:5,x:50},{id:6,x:100},{id:7,x:30},{id:8,x:30},{id:9,x:30}];
+const p={2:'CHR028',3:'FAC01',4:'FAC02',5:'FAC04',6:'FAC05',7:'FAC15',8:'CHR001',9:'FAC18'};
+const setup=(placement=p,levels={},mp=100)=>{const scale=growth(levels),field=aura(placement,slots,null,40,scale),def=defense(null,scale,false,null,field),magic=skills(placement,slots,null,def,'manual',scale,field,null,null,null,null,null,null,null,null,null,null,null,null,null,mp);return {scale,field,def,magic}};
+const enemy=(atk=200)=>({id:1,x:5,hp:1e6,template:{kind:'G',range:5,atk,interval:1000,mdef:0,pdef:0}});
+const damage=(d,atk=200)=>{const e=enemy(atk);d.step(20,[e]);d.step(520,[e]);return e};
+const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.stack})}}
+test('instant repair under attack, no HP healing',()=>{const {def,magic}=setup();const e=damage(def,600);eq(def.snapshot().hp,900);eq(def.snapshot().shield,0);assert.ok(magic.cast(2,520,[e]));eq(def.snapshot().shield,120);eq(def.snapshot().hp,900)});
+test('shield cap and full shield',()=>{const {def,magic}=setup();damage(def,50);assert.ok(magic.cast(2,520,[]));eq(def.snapshot().shield,500);eq(def.snapshot().hp,1000)});
+test('natural recovery clock remains tied to hit',()=>{const {def,magic}=setup();damage(def,300);assert.ok(magic.cast(2,1000,[]));eq(def.snapshot().shield,320);def.step(5520,[]);eq(def.snapshot().shield,320);def.step(5540,[]);eq(def.snapshot().shield,321)});
+test('MP and exact cooldown',()=>{const {magic}=setup();assert.ok(magic.cast(2,0,[]));const s=magic.snapshot(0,[]);eq(s.mp,65);eq(s.buttons.find(b=>b.slot===2).cd,25000);assert.equal(magic.cast(2,24999,[]),false);assert.ok(magic.cast(2,25000,[]));eq(magic.snapshot(25000,[]).mp,30)});
+test('insufficient MP leaves shield and buffs unchanged',()=>{const {magic,def,field}=setup(p,{},34);damage(def);assert.equal(magic.cast(2,520,[]),false);eq(def.snapshot().shield,300);assert.deepEqual(field.engineeringSnapshot(520).active,[])});
+test('actual growth used for repair, MP/CD unchanged',()=>{const {magic,def,scale}=setup(p,{CHR028:21n});damage(def,490);assert.ok(magic.cast(2,520,[]));eq(def.snapshot().shield,10+120*scale.g('CHR028'));eq(magic.snapshot(520,[]).mp,65);eq(magic.snapshot(520,[]).buttons.find(b=>b.slot===2).cd,25000)});
+test('nearest three and tie by slot ID, exclusions',()=>{const {field}=setup();assert.deepEqual(field.engineeringSnapshot(0).passive,[3,4,5]);for(const id of [3,4,5])eq(field.buff(id,0).atk,1.15);for(const id of [2,6,7,8,9])eq(field.buff(id,0).atk,1)});
+test('full battlefield coverage and all four types legal',()=>{for(const id of ['FAC01','FAC02','FAC04','FAC05']){const {field,magic}=setup({2:'CHR028',6:id});eq(field.buff(6,0).atk,1.15);assert.ok(magic.cast(2,0,[]));eq(field.buff(6,0).speed,1.15)}});
+test('active speed exactly 10s; passive persists independently',()=>{const {field,magic}=setup();assert.ok(magic.cast(2,500,[]));for(const t of [500,10499]){eq(field.buff(3,t).speed,1.15);eq(field.buff(3,t).atk,1.15)}eq(field.buff(3,10500).speed,1);eq(field.buff(3,10500).atk,1.15);eq(field.buff(6,500).speed,1);eq(field.buff(8,500).speed,1)});
+test('no deployed engineer no effects; fresh battle resets active',()=>{const a=setup();a.magic.cast(2,0,[]);const b=setup();eq(b.field.buff(3,0).speed,1);eq(b.field.buff(3,0).atk,1.15);const c=setup({3:'FAC01'});eq(c.field.buff(3,0).atk,1);eq(c.field.buff(3,0).speed,1);assert.equal(c.magic.cast(2,0,[]),false)});
+test('real facility attack damage and interval simultaneous',()=>{const placement={2:'CHR028',3:'FAC01'}, {field,magic,scale}=setup(placement);assert.ok(magic.cast(2,0,[]));const a=attacks(placement,slots,null,scale,null,field),e={id:1,x:90,hp:10000,template:{kind:'G',mdef:0}};a.step(0,[e]);eq(a.snapshot().events.at(-1).damage,8.4*1.15);a.step(869,[e]);assert.equal(a.snapshot().hits,1);a.step(870,[e]);assert.equal(a.snapshot().hits,2)});
+test('real facility active damage benefits ATK not speed cooldown',()=>{const {magic}=setup({2:'CHR028',3:'FAC01'});const e={id:1,x:90,hp:1000,template:{kind:'G',mdef:0}};assert.ok(magic.cast(3,0,[e]));eq(magic.snapshot(0,[e]).buttons.find(b=>b.slot===3).cd,12000);eq(magic.snapshot(0,[e]).events.at(-1).damage,29.4*1.15)});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

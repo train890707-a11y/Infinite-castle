@@ -270,6 +270,13 @@
       "kind": "character",
       "wave": 40,
       "cost": 4500
+    },
+    {
+      "id": "CHR028",
+      "name": "結界工程師",
+      "kind": "character",
+      "wave": 120,
+      "cost": 32000
     }
   ],
   "slots": [

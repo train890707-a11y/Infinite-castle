@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {numbers} from '../game/src/utils/numbers.js';
+import {upgrades,growth} from '../game/src/core/upgrades.js';
+import {codec} from '../game/src/core/storage.js';
+import {createController} from '../game/src/core/controller.js';
+import {build} from '../game/qa/engine.js';
+const read=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8'),config=JSON.parse(read('../game/data/initial.json')),data=JSON.parse(read('../game/data/enemies.json')),up=upgrades(numbers()),c=codec(config,up),id='CHR028';
+const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.stack})}}
+const make=(highest=120n,gold=32000n)=>createController(config,up,{highest,wave:highest+1n,rp:25,gold,page:'characters'}),buy=g=>g.dispatch({type:'purchaseUnit',id});
+test('W119 rejects',()=>{const g=make(119n,100000n),s=g.snapshot();assert(!buy(g));assert.deepEqual(g.snapshot(),s)});
+test('W120 insufficient gold rejects',()=>{const g=make(120n,31999n);assert(!buy(g));assert.equal(g.snapshot().gold,31999n)});
+test('W120 exact funds once (synthetic controller only)',()=>{const g=make();assert(buy(g));assert.equal(g.snapshot().gold,0n);assert(!buy(g))});
+test('normal cap preserved',()=>{const g=createController(config,up,{highest:50n,wave:50n,rp:25,gold:100000n,page:'characters'});assert(!buy(g));assert(!g.dispatch({type:'next'}));assert.equal(g.snapshot().wave,50n)});
+test('upgrade and reset',()=>{const g=make(120n,40000n);assert(!g.dispatch({type:'upgrade',id,count:1}));assert(buy(g));assert.equal(up.cost(id,1n),130n);assert(g.dispatch({type:'upgrade',id,count:1}));assert.equal(g.snapshot().levels[id],2n);assert.equal(growth(g.snapshot().levels).g(id),(21/20)**1.5);assert(g.dispatch({type:'resetLevel',id}));assert.equal(g.snapshot().gold,7974n)});
+test('legal rear only, no duplicates',()=>{const g=make();assert(buy(g));g.dispatch({type:'open',page:'deploy'});for(const slot of [1,3,4])assert(!g.dispatch({type:'place',slot,unit:id}));assert(g.dispatch({type:'place',slot:2,unit:id}));assert(g.dispatch({type:'save'}));assert.equal(g.snapshot().placement[2],id)});
+test('schema27 migration preserves old fields',()=>{const g=createController(config,up,{highest:40n,wave:41n,rp:10,gold:10000n,page:'characters'});assert(g.dispatch({type:'purchaseUnit',id:'CHR027'}));assert(g.dispatch({type:'upgrade',id:'CHR027',count:1}));g.dispatch({type:'open',page:'deploy'});assert(g.dispatch({type:'place',slot:2,unit:'CHR027'}));g.dispatch({type:'save'});const p=c.encode(g.snapshot());delete p.levels[id];delete p.spent[id];const s=c.decode(p,false,27);assert.equal(s.levels[id],1n);assert.equal(s.spent[id],0n);assert(!s.owned.includes(id));const r=c.encode(s);delete r.levels[id];delete r.spent[id];assert.deepEqual(r,p);assert.throws(()=>c.decode(p,false,28));assert.deepEqual(c.encode(c.decode(c.encode(s))),c.encode(s))});
+test('normal save rejects W120 ownership and illegal progression',()=>{const p=c.encode(createController(config,up).snapshot());p.owned.push(id);p.placement[1]=id;assert.throws(()=>c.decode(p));p.highest='120';p.wave='121';assert.throws(()=>c.decode(p))});
+const settings={wave:120,gold:'0',mp:100,count:7,enemy:'E001',placement:{2:id,3:'FAC01',5:'FAC02',9:'FAC04',11:'FAC05'},levels:{[id]:21}};
+test('QA custom W120 real battle and buffs',()=>{const x=build(config,data,settings);assert.deepEqual(x.engineering().passive,[3,5,9]);x.battle.step();assert(x.battle.cast(2));assert.equal(x.battle.snapshot().magic.mp,65);assert.equal(x.battle.snapshot().magic.buttons.find(b=>b.slot===2).cd,25000);assert.deepEqual(x.engineering().active,[3,5,9]);assert.equal(x.engineering().until,10020);assert.deepEqual(build(config,data,settings).engineering().active,[])});
+test('QA illegal position and normal schedule limit',()=>{for(const slot of [1,3,4])assert.throws(()=>build(config,data,{...settings,placement:{[slot]:id}}),/格位/);assert.throws(()=>build(config,data,{...settings,enemy:'wave'}),/50/)});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
