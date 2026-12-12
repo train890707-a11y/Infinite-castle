@@ -1,3 +1,4 @@
+import {enemyDef,enemyReduction,damageEnemy,gluttonBody} from "./enemy-defense.js?v=02450";
 // Wave-local clock and pending cast; confirmed radius 40 and fixed cast-time centre.
 const legal=e=>e.hp>0&&["G","F","S"].includes(e.template.kind);
 const priority=e=>Number(!!e.template.boss||!!e.template.elite);
@@ -15,7 +16,7 @@ export function forbiddenPhase(time){
 }
 export function forbiddenDamage(e,power,time,crit,active=false){
   const penetration=active?.45:.15;
-  return power*(active?9:1)*(1+forbiddenPhase(time).bonus)*(crit?1.5:1)*100/(100+(e.template.mdef||0)*Math.min(e.abyssUntil>=time?.8:1,e.poisonUntil>=time?.9:1)*(1-penetration))*(1-(e.template.darkResist??0)/100)*(e.weakUntil>time?1.1:1);
+  return power*(active?9:1)*(1+forbiddenPhase(time).bonus)*(crit?1.5:1)*100/(100+enemyDef(e,"mdef",time)*Math.min(e.abyssUntil>=time?.8:1,e.poisonUntil>=time?.9:1)*(1-penetration))*(1-(e.template.darkResist??0)/100)*(e.weakUntil>time?1.1:1);
 }
 export function forbiddenState(region=forbiddenRegion){
   let pending=null;

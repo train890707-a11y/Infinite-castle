@@ -458,6 +458,29 @@
       "controlResist": 50
     }
   ],
+  "bosses": [
+    {
+      "id": "B002",
+      "name": "饕餮",
+      "kind": "G",
+      "boss": true,
+      "hp": 5000,
+      "atk": 90,
+      "pdef": 70,
+      "mdef": 50,
+      "speed": 3,
+      "interval": 2000,
+      "range": 5,
+      "points": 99,
+      "gold": 500,
+      "wave": 100,
+      "earthResist": 30,
+      "darkResist": 40,
+      "lightResist": -30,
+      "fireResist": -20,
+      "controlResist": 80
+    }
+  ],
   "waves": [
     [
       10,

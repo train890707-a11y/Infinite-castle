@@ -209,3 +209,6 @@ V0.2.42: E024 法老詛咒；最近兩名有獨立HP的存活角色雙防降低2
 
 ## V0.2.44 — E025 羅剎凶性（候選）
 普攻25%暴擊、200%暴傷；敵方事件獨立亂數 enemy-combat-v1，據點ID、Wave、敵實例ID、普攻序號；FNV-1a 32位元及 xorshift32，門檻 roll<0.25。僅實際普攻消耗事件序號，主動魔焰不改。普通W50、存檔Schema30、召喚排隊、角色HP介面、美術待辦不變。
+
+## V0.2.45 — B002 饕餮・貪食之軀
+QA-only B002: once at living HP ≤60%, +20% physical/magic defense, 10% additional reduction for 15 game seconds. B001 exclusive abilities unchanged. No devour, reinforcements, ordinary W>50 or save changes.
