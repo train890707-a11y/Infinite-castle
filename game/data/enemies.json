@@ -319,6 +319,25 @@
       "lightResist": -30,
       "darkResist": 20,
       "controlResist": 20
+    },
+    {
+      "id": "E018",
+      "name": "林投姐",
+      "kind": "S",
+      "hp": 120,
+      "atk": 8,
+      "pdef": 20,
+      "mdef": 30,
+      "speed": 4.5,
+      "interval": 1500,
+      "range": 30,
+      "points": 1,
+      "gold": 20,
+      "wave": 65,
+      "fireResist": 0,
+      "lightResist": -35,
+      "darkResist": 40,
+      "controlResist": 30
     }
   ],
   "waves": [
