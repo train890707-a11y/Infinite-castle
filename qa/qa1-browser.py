@@ -13,13 +13,13 @@ def check(name,condition):
     if not condition: raise AssertionError(name)
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
-    ctx=browser.new_context(); normal=ctx.new_page(); normal.goto(url+'index.html?v=02350'); normal.wait_for_timeout(1000)
+    ctx=browser.new_context(); normal=ctx.new_page(); normal.goto(url+'index.html?v=02360'); normal.wait_for_timeout(1000)
     # Seed a disposable production IndexedDB with a sentinel in a separate store record.
     normal.evaluate('''async()=>{const db=await new Promise((ok,no)=>{let r=indexedDB.open('InfiniteCastleGame',1);r.onsuccess=()=>ok(r.result);r.onerror=no});await new Promise((ok,no)=>{let t=db.transaction('saves','readwrite');t.objectStore('saves').put({gold:'987654321',marker:'QA-isolation-sentinel'},'qa-isolation-sentinel');t.oncomplete=ok;t.onerror=no});db.close()}''')
     snapshot='''async()=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('InfiniteCastleGame',1);r.onsuccess=()=>ok(r.result);r.onerror=no});const v=await new Promise((ok,no)=>{const t=db.transaction('saves');const r=t.objectStore('saves').getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});db.close();return JSON.stringify(v)}'''
     before=normal.evaluate(snapshot);normal.close()
-    qa=ctx.new_page();errors=[];qa.on('pageerror',lambda e:errors.append(str(e)));qa.goto(url+'qa/index.html?v=02350qa');qa.locator('#slot12').wait_for()
-    check('independent QA entry', 'V0.2.35 QA' in qa.title())
+    qa=ctx.new_page();errors=[];qa.on('pageerror',lambda e:errors.append(str(e)));qa.goto(url+'qa/index.html?v=02360qa');qa.locator('#slot12').wait_for()
+    check('independent QA entry', 'V0.2.36 QA' in qa.title())
     qa.fill('#wave','70');qa.select_option('#enemy','E001');qa.fill('#mp','123');qa.fill('#gold','12345');qa.fill('#count','1');qa.select_option('#slot2','CHR025');qa.fill('#level2','5');qa.select_option('#slot4','CHR026');qa.select_option('#slot3','FAC15');qa.click('#save');qa.wait_for_function("document.getElementById('message').textContent.includes('已保存')")
     qa.reload();qa.locator('#slot12').wait_for();qa.wait_for_function("document.getElementById('slot2').value==='CHR025'")
     check('QA configuration persists',qa.input_value('#wave')=='70' and qa.input_value('#level2')=='5' and qa.input_value('#gold')=='12345')

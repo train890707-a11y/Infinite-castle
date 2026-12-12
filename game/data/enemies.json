@@ -300,6 +300,25 @@
       "lightResist": -35,
       "darkResist": 30,
       "controlResist": 20
+    },
+    {
+      "id": "E017",
+      "name": "魔神仔",
+      "kind": "G",
+      "hp": 90,
+      "atk": 12,
+      "pdef": 10,
+      "mdef": 20,
+      "speed": 7,
+      "interval": 1000,
+      "range": 5,
+      "points": 1,
+      "gold": 20,
+      "wave": 60,
+      "fireResist": 0,
+      "lightResist": -30,
+      "darkResist": 20,
+      "controlResist": 20
     }
   ],
   "waves": [
