@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {numbers} from '../game/src/utils/numbers.js';
+import {upgrades,growth} from '../game/src/core/upgrades.js';
+import {codec,storage} from '../game/src/core/storage.js';
+import {createController} from '../game/src/core/controller.js';
+import {build} from '../game/qa/engine.js';
+const read=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8');
+const config=JSON.parse(read('../game/data/initial.json')),data=JSON.parse(read('../game/data/enemies.json')),up=upgrades(numbers()),c=codec(config,up),id='CHR027';
+const cases=[];async function test(name,fn){try{await fn();cases.push({name,pass:true})}catch(e){cases.push({name,pass:false,error:e.message,stack:e.stack})}}
+const make=(highest=40n,gold=4500n)=>createController(config,up,{highest,wave:highest+1n,rp:10,gold,page:'characters'});
+const buy=g=>g.dispatch({type:'purchaseUnit',id});
+await test('one exact config and rare cost',()=>{assert.deepEqual(config.units.filter(x=>x.id===id),[{id,name:'魔法弓箭手',kind:'character',wave:40,cost:4500}]);assert.equal(up.cost(id,1n),120n)});
+await test('W39 rejects purchase even with funds',()=>{const g=make(39n,10000n),before=g.snapshot();assert(!buy(g));assert.deepEqual(g.snapshot(),before)});
+await test('W40 insufficient funds rejects',()=>{const g=make(40n,4499n),before=g.snapshot();assert(!buy(g));assert.deepEqual(g.snapshot(),before)});
+await test('W40 exact funds succeeds once',()=>{const g=make();assert(buy(g));assert.equal(g.snapshot().gold,0n);assert.equal(g.snapshot().owned.filter(x=>x===id).length,1);assert(!buy(g))});
+await test('unowned upgrade rejected',()=>{const g=make(40n,10000n);assert(!g.dispatch({type:'upgrade',id,count:1}))});
+await test('upgrade growth and reset',()=>{const g=make(40n,10000n);assert(buy(g));assert(g.dispatch({type:'upgrade',id,count:1}));const s=g.snapshot();assert.equal(s.levels[id],2n);assert.equal(s.spent[id],120n);assert.equal(s.gold,5380n);assert.equal(growth(s.levels).g(id),(21/20)**1.5);assert(g.dispatch({type:'resetLevel',id}));assert.equal(g.snapshot().gold,5476n);assert.equal(g.snapshot().levels[id],1n);assert.equal(g.snapshot().spent[id],0n)});
+await test('batch upgrade and insufficient funds',()=>{const g=make(40n,100000n);assert(buy(g));const cost=up.cost(id,1n,10);assert(g.dispatch({type:'upgrade',id,count:10}));assert.equal(g.snapshot().levels[id],11n);assert.equal(g.snapshot().gold,95500n-cost);const h=make(40n,4619n);assert(buy(h));assert(!h.dispatch({type:'upgrade',id,count:1}))});
+await test('deployment ownership and slot legality',()=>{const g=make(40n,10000n);g.dispatch({type:'open',page:'deploy'});assert(!g.dispatch({type:'place',slot:2,unit:id}));g.dispatch({type:'discard'});g.dispatch({type:'open',page:'characters'});assert(buy(g));g.dispatch({type:'open',page:'deploy'});assert(!g.dispatch({type:'place',slot:3,unit:id}));assert(g.dispatch({type:'place',slot:2,unit:id}));assert(!g.dispatch({type:'place',slot:4,unit:id}));assert(g.dispatch({type:'save'}));assert.equal(g.snapshot().placement[2],id);assert.deepEqual(c.decode(c.encode(g.snapshot())).placement,g.snapshot().placement)});
+// Construct a valid previous-version payload using the exact old fields, including owned/upgraded hunter and non-default deployment.
+function oldPayload(){const g=make(40n,10000n);assert(g.dispatch({type:'purchaseUnit',id:'CHR026'}));assert(g.dispatch({type:'upgrade',id:'CHR026',count:1}));g.dispatch({type:'open',page:'deploy'});assert(g.dispatch({type:'place',slot:2,unit:'CHR026'}));g.dispatch({type:'save'});const p=c.encode(g.snapshot());delete p.levels[id];delete p.spent[id];return p}
+await test('schema26 migration retains all old fields',()=>{const p=oldPayload(),s=c.decode(p,false,26);assert.equal(s.levels[id],1n);assert.equal(s.spent[id],0n);assert(!s.owned.includes(id));const r=c.encode(s);delete r.levels[id];delete r.spent[id];assert.deepEqual(r,p)});
+await test('schema27 requires new fields and rejects unowned upgrade',()=>{const p=oldPayload();assert.throws(()=>c.decode(p,false,27));p.levels[id]='2';p.spent[id]='120';assert.throws(()=>c.decode(p,false,27),/未取得單位等級/)});
+await test('schema27 round trip after buying and deploying',()=>{const g=make(40n,10000n);assert(buy(g));assert(g.dispatch({type:'upgrade',id,count:1}));g.dispatch({type:'open',page:'deploy'});assert(g.dispatch({type:'place',slot:2,unit:id}));g.dispatch({type:'save'});const p=c.encode(g.snapshot());assert.deepEqual(c.encode(c.decode(p)),p)});
+await test('QA custom W1 deployment ignores production purchase but uses actual growth and skill',()=>{const x=build(config,data,{wave:1,gold:'0',mp:100,count:2,enemy:'E001',placement:{4:id},levels:{[id]:21}});assert.equal(x.battle.snapshot().magic.buttons[0].name,'疾風貫穿箭');assert.equal(x.battle.snapshot().magic.buttons[0].cost,35);assert.equal(x.focus().rate,.15);assert(x.battle.cast(4));assert.equal(x.battle.snapshot().magic.mp,65);assert.equal(x.battle.snapshot().magic.buttons[0].cd,22000);assert.equal(x.focus().layers,0)});
+await test('QA storage module unchanged and independent',()=>{const src=read('../game/qa/store.js');assert(src.includes("DB='InfiniteCastleDeveloperQA1'"));assert(!src.includes('InfiniteCastleGame'));assert(!src.includes('deleteDatabase'));assert(!src.includes('localStorage'))});
+await test('production UI wiring includes archer ATK and shared focus',()=>{const src=read('../game/src/main.js');assert(src.includes('CHR027:11'));assert(src.includes('const focus=precisionFocus()'));assert(src.includes('pets,rock,null,focus)'));assert(src.includes('zom,cat,tort,rock,focus)'));assert(src.includes('s.highest<BigInt(u.wave)||s.gold<BigInt(u.cost)'))});
+const failed=cases.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:cases.length-failed,failed,results:cases},null,2));if(failed)process.exitCode=1;

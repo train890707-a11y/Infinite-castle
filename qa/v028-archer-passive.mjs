@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+import {precisionFocus} from '../game/src/battle/archer.js';
+import {attacks} from '../game/src/battle/attacks.js';
+import {skills} from '../game/src/battle/skills.js';
+import {build} from '../game/qa/engine.js';
+import {readFileSync} from 'node:fs';
+const p={1:'CHR027'},slots=[{id:1,x:30}],e=(id=1,x=40,kind='G')=>({id,x,hp:1e9,template:{kind,pdef:0,windResist:0}});
+const attack=f=>attacks(p,slots,...Array(12).fill(null),f);
+const skill=f=>skills(p,slots,null,null,'manual',null,null,...Array(13).fill(null),100,f);
+const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(err){results.push({name,pass:false,error:err.stack})}}
+test('five layers cap and 40% rate',()=>{const f=precisionFocus();for(let i=0;i<9;i++)f.ordinary(i*100,false);assert.deepEqual(f.snapshot(800),{layers:5,until:10800,rate:.4})});
+test('ordinary crit clears all immediately',()=>{const f=precisionFocus();f.ordinary(0,false);f.ordinary(100,false);f.ordinary(200,true);assert.deepEqual(f.snapshot(200),{layers:0,until:0,rate:.15})});
+test('10s expiry and refresh exact boundary',()=>{const f=precisionFocus();f.ordinary(0,false);f.ordinary(5000,false);assert.equal(f.snapshot(14999).layers,2);assert.equal(f.snapshot(15000).layers,0);f.ordinary(15000,false);assert.equal(f.snapshot(15000).layers,1)});
+test('1000 consecutive real attacks follow dynamic threshold, clear and stack',()=>{const f=precisionFocus(),a=attack(f),v=e();let seed=123456789,layers=0;for(let i=0;i<1000;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const crit=(seed>>>0)/4294967296<(15+5*layers)/100,t=i*1250;a.step(t,[v]);const event=a.snapshot().events.at(-1);assert.equal(event.crit,crit,`hit ${i}`);assert.equal(event.damage,crit?19.25:11);layers=crit?0:Math.min(5,layers+1);assert.equal(f.snapshot(t).layers,layers)}});
+test('no target and cooldown do not stack',()=>{const f=precisionFocus(),a=attack(f);a.step(0,[e(1,40,'S')]);assert.equal(f.snapshot(0).layers,0);a.step(20,[e()]);assert.equal(f.snapshot(20).layers,1);a.step(21,[e()]);assert.equal(f.snapshot(21).layers,1)});
+test('active uses all existing layers independently and neither consumes nor refreshes',()=>{const f=precisionFocus();for(let i=0;i<5;i++)f.ordinary(i,false);const s=skill(f),enemies=Array.from({length:5},(_,i)=>e(i,20+i));let seed=987654321;const before=f.snapshot(20);assert.ok(s.cast(1,20,enemies));const events=s.snapshot(20,enemies).events;assert.equal(events.length,5);for(let i=0;i<5;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;assert.equal(events[i].crit,(seed>>>0)/4294967296<.4);assert.equal(events[i].damage,11*(i?3.5:5)*(events[i].crit?1.75:1))}assert.ok(events.some(v=>v.crit));assert.deepEqual(f.snapshot(20),before)});
+test('active at expiry uses base rate without gaining layers',()=>{const f=precisionFocus();f.ordinary(0,false);const s=skill(f),v=e();assert.ok(s.cast(1,10000,[v]));assert.equal(f.snapshot(10000).layers,0)});
+test('new battle owns fresh state, real QA engine shares focus',()=>{const config=JSON.parse(readFileSync(new URL('../game/data/initial.json',import.meta.url))),data=JSON.parse(readFileSync(new URL('../game/data/enemies.json',import.meta.url)));const settings={placement:{4:'CHR027'},levels:{CHR027:'1'},mp:100,wave:1,enemy:data.enemies[0].id,count:2};const b=build(config,data,settings).battle;for(let i=0;i<200;i++){b.step();if(b.snapshot().hits>0)break}const before=b.snapshot();assert.ok(before.hits>0);assert.equal(before.magic.archerFocus.layers,1);assert.ok(b.cast(4));assert.equal(b.snapshot().magic.archerFocus.layers,1);const other=build(config,data,settings).battle;assert.equal(other.snapshot().magic.archerFocus.layers,0)});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

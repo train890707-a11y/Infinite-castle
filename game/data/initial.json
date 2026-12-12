@@ -263,6 +263,13 @@
       "kind": "character",
       "wave": 30,
       "cost": 3000
+    },
+    {
+      "id": "CHR027",
+      "name": "魔法弓箭手",
+      "kind": "character",
+      "wave": 40,
+      "cost": 4500
     }
   ],
   "slots": [
