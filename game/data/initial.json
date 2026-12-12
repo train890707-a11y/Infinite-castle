@@ -256,6 +256,13 @@
       "kind": "character",
       "wave": 70,
       "cost": 10000
+    },
+    {
+      "id": "CHR026",
+      "name": "賞金獵人",
+      "kind": "character",
+      "wave": 30,
+      "cost": 3000
     }
   ],
   "slots": [
