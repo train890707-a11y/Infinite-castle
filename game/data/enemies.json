@@ -377,6 +377,26 @@
       "lightResist": -35,
       "darkResist": 30,
       "controlResist": 30
+    },
+    {
+      "id": "E022",
+      "name": "飛僵",
+      "kind": "F",
+      "hp": 500,
+      "atk": 30,
+      "pdef": 60,
+      "mdef": 30,
+      "speed": 4.5,
+      "interval": 1500,
+      "range": 5,
+      "points": 2,
+      "gold": 60,
+      "wave": 85,
+      "elite": true,
+      "fireResist": -20,
+      "lightResist": -35,
+      "darkResist": 40,
+      "controlResist": 50
     }
   ],
   "waves": [

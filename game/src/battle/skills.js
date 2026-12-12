@@ -1,5 +1,5 @@
-import {forbiddenState,forbiddenDamage} from "./forbidden.js?v=02390";
-import {curseState} from "./curse.js?v=02390";
+import {forbiddenState,forbiddenDamage} from "./forbidden.js?v=02400";
+import {curseState} from "./curse.js?v=02400";
 import {precisionFocus} from "./archer.js";
 function tigerDamage(e,power,penetration,time){return power*100/(100+(e.template.pdef||0)*(e.poisonUntil>=time?.9:1)*(1-Math.min(.8,Math.max(0,penetration))))*(e.weakUntil>time?1.1:1)}
 function trueDamage(e,power,time){if(e.invulnerableUntil>time||e.template.invulnerable)return 0;return Math.max(0,power*(e.template.kind==="S"?1.35:1)*(e.weakUntil>time?1.1:1)*(1-Math.max(0,Math.min(1,e.damageReduction??e.template.damageReduction??0))))}
