@@ -147,3 +147,9 @@ QA-only B003, HP ≤30% once per battle, ATK +40%, AS +10% until death. Existing
 ## V0.2.47 — B003 酒吞童子・鬼王重擊
 
 W150 QA 可選B003。x≤15開始蓄力3000ms，停止移動與普攻；命中時攻擊力×6，沿用據點傷害及結界。暈眩或定身取消蓄力，完成或取消時開始20000ms冷卻。沉默阻止開始，不取消已開始蓄力。狀態欄位 heavyAt、heavyUntil、heavyNext、heavyLast。狂怒保持原數值；普通W50及存檔不變。
+
+## V0.2.48 — B004 旱魃・赤地千里
+
+QA 指定敵人：B004 數量1、所有格空、MP100。W1：11680ms 初擊420，12680–19680ms每秒112共8跳，末跳後據點184HP/0盾；W250：11680ms 初擊20717.27910344406，據點判負。觀察 enemies 的 droughtAt/droughtNext/droughtLast 與 defense.events，或匯出QA紀錄。W1為隔離低倍率驗證，不是普通W1登場規則。
+
+DOT 依決策046、057：存活來源即時ATK，死亡瞬間凍結ATK，已施加效果在戰鬥仍進行時繼續，目標減傷逐次重新判定。戰鬥已結束不再執行週期事件。大旱領域、召喚排隊與正式W50上限不變。未執行真實Chrome/iPhone測試。

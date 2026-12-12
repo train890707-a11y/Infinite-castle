@@ -500,6 +500,27 @@
       "waterResist": -25,
       "lightResist": -20,
       "controlResist": 80
+    },
+    {
+      "id": "B004",
+      "name": "旱魃",
+      "kind": "G",
+      "boss": true,
+      "hp": 5000,
+      "atk": 140,
+      "pdef": 60,
+      "mdef": 100,
+      "speed": 3,
+      "interval": 2000,
+      "range": 30,
+      "points": 99,
+      "gold": 500,
+      "wave": 250,
+      "fireResist": 70,
+      "earthResist": 30,
+      "waterResist": -40,
+      "iceResist": -30,
+      "controlResist": 80
     }
   ],
   "waves": [
