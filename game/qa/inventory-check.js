@@ -1,0 +1,23 @@
+import {emptyInventory,addToBag,setItemLock,claimOverflow,canDismantle} from '../src/equipment/inventory.js?v=02600';
+import {createEquipmentItem} from '../src/equipment/item.js?v=02590';
+import {validateInventory} from '../src/equipment/validate.js?v=02550';
+export function inventoryChecks(data,units){const results=[];const check=(name,fn)=>{try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};const make=(id,kind='bag',locked=false)=>({...createEquipmentItem(data,units,{id,quality:'normal',source:'QA',acquiredAt:0,draws:[.3,0,.5]}),locked,location:{kind}});const a=make('a'),b=make('b','overflow'),c=make('c','overflow',true);const full=Array.from({length:2000},(_,i)=>make('full'+i));const add=(xs,x,battle=false)=>addToBag(xs,x,data,units,battle);const lock=(xs,id,v,battle=false)=>setItemLock(xs,id,v,data,units,battle);const claim=(xs,ids,battle=false)=>claimOverflow(xs,ids,data,units,battle);
+check('初始裝備零件且獨立',()=>{const x=emptyInventory();x.push(a);eq(emptyInventory().length,0)});
+check('正常入包不修改原清單或物品',()=>{const xs=[];const y=add(xs,a);eq(xs.length,0);eq(y.length,1);y[0].core.ratio=.9;eq(a.core.ratio,1)});
+check('重複實體拒絕',()=>bad(()=>add([a],a)));
+check('滿包拒絕且不產生暫存',()=>{bad(()=>add(full,a));eq(full.length,2000);eq(validateInventory(full,data,units).overflow,0)});
+check('第2000件可入包',()=>eq(add(full.slice(1),a).length,2000));
+check('非背包位置不得一般入包',()=>bad(()=>add([],b)));
+check('鎖定及解除不改原資料',()=>{const x=lock([a],'a',true);eq(x[0].locked,true);eq(a.locked,false);eq(lock(x,'a',false)[0].locked,false)});
+check('暫存可鎖定',()=>eq(lock([b],'b',true)[0].locked,true));
+check('滿包仍可鎖定',()=>eq(lock(full,'full0',true)[0].locked,true));
+check('未知ID及非布林鎖拒絕',()=>{bad(()=>lock([a],'missing',true));bad(()=>lock([a],'a','true'))});
+check('單件領取保留ID與鎖定',()=>{const x=claim([c],['c']);eq(x[0].id,'c');eq(x[0].locked,true);eq(x[0].location.kind,'bag');eq(c.location.kind,'overflow')});
+check('批次領取',()=>{const x=claim([a,b,c],['b','c']);eq(validateInventory(x,data,units).bag,3)});
+check('容量不足整批拒絕',()=>{const x=[...full.slice(1),b,c];bad(()=>claim(x,['b','c']));eq(validateInventory(x,data,units).overflow,2)});
+check('領取剛好滿包',()=>eq(validateInventory(claim([...full.slice(1),b],['b']),data,units).bag,2000));
+check('重複、未知、空選擇及非暫存拒絕',()=>{for(const ids of [['b','b'],['missing'],[],['a']])bad(()=>claim([a,b],ids))});
+check('分解資格：解鎖且未鎖定才可',()=>{eq(canDismantle(a,true),true);eq(canDismantle(a,false),false);eq(canDismantle(c,true),false);eq(canDismantle(b,true),true);eq(canDismantle({...a,location:{kind:'equipped'}},true),false)});
+check('戰鬥及暫停以戰鬥中拒絕交易',()=>{bad(()=>add([],a,true));bad(()=>lock([a],'a',true,true));bad(()=>claim([b],['b'],true));bad(()=>addToBag([],a,data,units,undefined))});
+check('非法既有清單拒絕',()=>{bad(()=>lock([a,a],'a',true));bad(()=>claim([b,b],['b']));bad(()=>add([a,a],b))});
+const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results}}
