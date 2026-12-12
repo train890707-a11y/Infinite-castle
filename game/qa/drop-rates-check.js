@@ -1,0 +1,31 @@
+import {qualityWeights,lowProgressQuarter,dropRateBps,firstClearGuarantee} from '../src/equipment/drop-rates.js?v=02560';
+export function dropRateChecks(){
+ const results=[];const check=(name,fn)=>{try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`)};
+ const bad=fn=>{try{fn()}catch{return}throw Error('expected rejection')};
+ const pct=(s,w)=>{const q=qualityWeights(s,w);return q.weights.map(v=>v/q.total*100)};
+ const near=(a,b)=>{if(Math.abs(a-b)>1e-10)throw Error(`${a} != ${b}`)};
+ check('一般品質池 W1',()=>pct('general',1n).forEach((v,i)=>near(v,[50,30,13,5,1.7,.3][i])));
+ check('普通Boss品質池 W1',()=>pct('ordinaryBoss',1n).forEach((v,i)=>near(v,[20,35,27,12,5,1][i])));
+ check('大型Boss品質池 W1',()=>pct('largeBoss',1n).forEach((v,i)=>near(v,[0,35,35,22,6,2][i])));
+ check('W499未成長',()=>eq(qualityWeights('general',499n),qualityWeights('general',1n)));
+ check('W500高品質乘1.05',()=>pct('general',500n).slice(3).forEach((v,i)=>near(v,[5,1.7,.3][i]*1.05)));
+ check('W999同W500',()=>eq(qualityWeights('general',999n),qualityWeights('general',500n)));
+ check('W1000高品質乘1.1',()=>pct('ordinaryBoss',1000n).slice(3).forEach((v,i)=>near(v,[12,5,1][i]*1.1)));
+ check('W10000封頂兩倍',()=>pct('largeBoss',10000n).slice(3).forEach((v,i)=>near(v,[22,6,2][i]*2)));
+ check('巨大Wave不溢出',()=>eq(qualityWeights('largeBoss',10n**100n),qualityWeights('largeBoss',10000n)));
+ check('全部21階三池總權重精確守恆',()=>{for(const s of ['general','ordinaryBoss','largeBoss'])for(let i=0;i<=20;i++){const q=qualityWeights(s,BigInt(Math.max(1,i*500)));eq(q.weights.reduce((a,b)=>a+b,0),q.total);eq(q.weights.every(v=>Number.isSafeInteger(v)&&v>=0),true)}});
+ check('前三品質相對比例不變',()=>{for(const s of ['general','ordinaryBoss','largeBoss']){const a=qualityWeights(s,1n).weights,b=qualityWeights(s,10000n).weights;for(let i=0;i<3;i++)eq(a[i]*b[1],b[i]*a[1])}});
+ check('大型Boss普通品質維持零',()=>eq(qualityWeights('largeBoss',10000n).weights[0],0));
+ check('低進度四段邊界',()=>eq([50n,49n,25n,24n,10n,9n].map(w=>lowProgressQuarter(w,100n)),[4,3,3,2,2,1]));
+ check('最高進度零用1',()=>eq(lowProgressQuarter(1n,0n),4));
+ check('巨大整數進度邊界',()=>{const h=10n**40n;eq(lowProgressQuarter(h/2n,h),4);eq(lowProgressQuarter(h/2n-1n,h),3)});
+ check('基礎掉落率 5/50/100/2%',()=>eq(['elite','ordinaryBoss','largeBoss','clear'].map(s=>dropRateBps(s,1n,1n,false)),[500,5000,10000,200]));
+ check('重刷倍率0.5',()=>eq(['elite','ordinaryBoss','largeBoss','clear'].map(s=>dropRateBps(s,1n,1n,true)),[250,2500,5000,100]));
+ check('低進度與重刷相乘',()=>eq([50n,25n,10n,9n].map(w=>dropRateBps('clear',w,100n,true)),[100,75,50,25]));
+ check('菁英最小機率0.625%',()=>eq(dropRateBps('elite',1n,100n,true),62.5));
+ check('首通保證件數不受倍率',()=>eq(['elite','ordinaryBoss','largeBoss','clear'].map(s=>firstClearGuarantee(s,true)),[0,1,2,0]));
+ check('重刷無首通保證',()=>eq(['elite','ordinaryBoss','largeBoss','clear'].map(s=>firstClearGuarantee(s,false)),[0,0,0,0]));
+ check('非法來源與參數拒絕',()=>{bad(()=>qualityWeights('toString',1n));bad(()=>qualityWeights('general',0n));bad(()=>qualityWeights('general',1));bad(()=>lowProgressQuarter(1n,-1n));bad(()=>dropRateBps('normal',1n,1n,false));bad(()=>dropRateBps('clear',1n,1n,0));bad(()=>firstClearGuarantee('clear',1))});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
