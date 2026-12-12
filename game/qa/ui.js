@@ -1,11 +1,11 @@
-import {build} from './engine.js?v=02310qa';
-import {qaStore} from './store.js?v=02310qa';
+import {build} from './engine.js?v=02320qa';
+import {qaStore} from './store.js?v=02320qa';
 const $=id=>document.getElementById(id),store=await qaStore(),log=[];let session=null,timer=null,last=0,settings=null,closed=false;
 const record=(type,data)=>{log.push({type,data});if(log.length>2000)log.shift();$('log').textContent=JSON.stringify(log.slice(-40),null,1)};
 function fail(e){stop();$('message').textContent=e.message;record('error',e.message)}
 window.addEventListener('error',e=>fail(e.error||Error(e.message)));window.addEventListener('unhandledrejection',e=>fail(Error(String(e.reason))));
 const get=async p=>{const r=await fetch(p);if(!r.ok)throw Error('載入失敗 '+p);return r.json()};
-const [config,data]=await Promise.all([get('../data/initial.json?v=02310qa'),get('../data/enemies.json?v=02310qa')]);
+const [config,data]=await Promise.all([get('../data/initial.json?v=02320qa'),get('../data/enemies.json?v=02320qa')]);
 const option=(select,value,text)=>select.add(new Option(text,value));option($('enemy'),'wave','正式 Wave 1–50');for(const e of data.enemies)option($('enemy'),e.id,e.name);option($('enemy'),'B001','Boss 窮奇');
 for(const s of config.slots){const row=document.createElement('div'),sel=document.createElement('select'),lv=document.createElement('input');sel.id='slot'+s.id;lv.id='level'+s.id;lv.type='number';lv.min=1;lv.max=1000000;lv.value=1;row.append('格 '+s.id+'（'+s.kind+'） ',sel,' Lv.',lv);option(sel,'','空');for(const u of config.units.filter(u=>(s.kind==='any'||s.kind===u.kind)&&(u.id!=='CHR028'||s.x===30)))option(sel,u.id,u.name);sel.value=s.initial||'';$('units').append(row)}
 function read(){const wave=Number($('wave').value),mp=Number($('mp').value),count=Number($('count').value),gold=$('gold').value,enemy=$('enemy').value,placement={},levels={};if(!Number.isInteger(wave)||wave<1||wave>10000||(enemy==='wave'&&wave>50)||!Number.isFinite(mp)||mp<0||mp>10000||!Number.isInteger(count)||count<1||count>100||!/^\d{1,100}$/.test(gold))throw Error('配置數值不合法；正式 Wave 限 1–50，指定敵人可測至 10000');for(const s of config.slots){const id=$('slot'+s.id).value;if(!id)continue;if(!config.units.some(u=>u.id===id&&(s.kind==='any'||s.kind===u.kind)&&(id!=='CHR028'||s.x===30)))throw Error('部署格位不合法');if(Object.values(placement).includes(id))throw Error('不可重複部署');const l=Number($('level'+s.id).value);if(!Number.isInteger(l)||l<1||l>1000000)throw Error('等級不合法');placement[s.id]=id;levels[id]=l}return {wave,mp,count,gold,enemy,placement,levels}}
