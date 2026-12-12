@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {attacks} from '../game/src/battle/attacks.js';
+import {validate} from '../game/src/core/validate.js';
+import {growth} from '../game/src/core/upgrades.js';
+import {createController} from '../game/src/core/controller.js';
+const config=validate(JSON.parse(fs.readFileSync(new URL('../game/data/initial.json',import.meta.url),'utf8')));
+const create=(x=30,scale=null,auras=null)=>attacks({2:'CHR029'},[{id:2,x}],null,scale,null,auras);
+const enemy=(id,x,kind='G',extra={},hp=1000)=>({id,x,hp,template:{kind,pdef:0,mdef:0,...extra}});
+const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
+const results=[];function test(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+test('unique challenge-only data and counts',()=>{assert.deepEqual(config.units.filter(u=>u.id==='CHR029'),[{id:'CHR029',name:'禁術魔法師',kind:'character',wave:500,cost:0,challenge:'禁術研究所'}]);assert.equal(config.units.filter(u=>u.kind==='character').length,29);assert.equal(config.units.filter(u=>u.kind==='facility').length,11)});
+test('direct purchase always rejected, including W500 and abundant gold',()=>{for(const highest of [0n,499n,500n,501n]){const gold=1000000n,c=createController(config,null,{highest,gold,wave:highest+1n});c.dispatch({type:'open',page:'characters'});assert.equal(c.dispatch({type:'purchaseUnit',id:'CHR029'}),false);assert.equal(c.snapshot().gold,gold);assert.equal(c.snapshot().owned.includes('CHR029'),false)}});
+test('boss before ordinary enemy',()=>{const a=create(),near=enemy(1,5),boss=enemy(2,80,'G',{boss:true});a.step(0,[near,boss]);eq(boss.hp,978);eq(near.hp,1000)});
+test('elite before ordinary enemy',()=>{const a=create(),near=enemy(1,5),elite=enemy(2,80,'F',{elite:true});a.step(0,[near,elite]);eq(elite.hp,978);eq(near.hp,1000)});
+test('boss and elite same priority; nearest base then ID',()=>{const a=create(),boss=enemy(3,60,'G',{boss:true}),elite=enemy(2,40,'S',{elite:true}),tie=enemy(4,40,'G',{boss:true});a.step(0,[tie,boss,elite]);eq(elite.hp,978);eq(tie.hp,1000);eq(boss.hp,1000)});
+test('ground flying spirit legal and all character positions ranged',()=>{for(const x of [10,30,50])for(const kind of ['G','F','S']){const a=create(x),e=enemy(1,x+10,kind);a.step(0,[e]);eq(e.hp,978)}});
+test('range 65 inclusive, dead invalid and out of range priorities ignored',()=>{const a=create(),e=enemy(1,95),out=enemy(2,95.01,'G',{boss:true}),dead=enemy(3,5,'G',{boss:true},0),invalid=enemy(4,5,'X',{elite:true});a.step(0,[out,dead,invalid,e]);eq(e.hp,978);eq(out.hp,1000);eq(invalid.hp,1000)});
+test('ordinary target nearest base and stable tie',()=>{const a=create(),near=enemy(1,40),tie=enemy(2,40),far=enemy(3,50);a.step(0,[far,tie,near]);eq(near.hp,978);eq(tie.hp,1000);eq(far.hp,1000)});
+test('2000ms interval; no target does not consume interval',()=>{const a=create(),e=enemy(1,40);a.step(0,[]);a.step(20,[e]);a.step(2019,[e]);assert.equal(a.snapshot().hits,1);a.step(2020,[e]);assert.equal(a.snapshot().hits,2)});
+test('dark resist and magic defense, not physical or other element defense',()=>{const a=create(),e=enemy(1,40,'G',{mdef:100,pdef:900,darkResist:25,fireResist:100});a.step(0,[e]);eq(1000-e.hp,22*.75*100/185);assert.equal(a.snapshot().events.at(-1).element,'dark')});
+test('existing poison abyss weakness compatibility',()=>{const a=create(),e=enemy(1,40,'S',{mdef:100,darkResist:20});e.poisonUntil=e.abyssUntil=e.weakUntil=2000;a.step(20,[e]);eq(1000-e.hp,22*.8*100/168*1.1)});
+test('real growth and attack speed buffs',()=>{const g=growth({CHR029:21n}),a=create(30,g,{buff:()=>({atk:1.5,speed:2})}),e=enemy(1,40);a.step(0,[e]);eq(1000-e.hp,22*g.g('CHR029')*1.5);a.step(999,[e]);assert.equal(a.snapshot().hits,1);a.step(1000,[e]);assert.equal(a.snapshot().hits,2)});
+test('kill exactly once',()=>{const a=create(),e=enemy(1,40,'G',{},1);a.step(0,[e]);a.step(2000,[e]);assert.equal(a.snapshot().kills,1);assert.equal(a.snapshot().hits,1)});
+test('default crit deterministic 1000 hits',()=>{const a=create(),e=enemy(1,40,'G',{},1e9);let seed=123456789,n=0;for(let i=0;i<1000;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const crit=(seed>>>0)/4294967296<.05;a.step(i*48000,[e]);const hit=a.snapshot().events.at(-1);assert.equal(hit.crit,crit);eq(hit.damage,crit?33:22);n+=Number(crit)}console.error(`crits ${n}/1000`)});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

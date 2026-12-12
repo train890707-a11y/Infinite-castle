@@ -277,6 +277,14 @@
       "kind": "character",
       "wave": 120,
       "cost": 32000
+    },
+    {
+      "id": "CHR029",
+      "name": "禁術魔法師",
+      "kind": "character",
+      "wave": 500,
+      "cost": 0,
+      "challenge": "禁術研究所"
     }
   ],
   "slots": [
