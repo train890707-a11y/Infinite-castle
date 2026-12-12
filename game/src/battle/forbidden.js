@@ -1,4 +1,4 @@
-import {enemyDef,enemyReduction,damageEnemy,gluttonBody} from "./enemy-defense.js?v=02460";
+import {enemyDef,enemyReduction,damageEnemy,gluttonBody} from "./enemy-defense.js?v=02470";
 // Wave-local clock and pending cast; confirmed radius 40 and fixed cast-time centre.
 const legal=e=>e.hp>0&&["G","F","S"].includes(e.template.kind);
 const priority=e=>Number(!!e.template.boss||!!e.template.elite);

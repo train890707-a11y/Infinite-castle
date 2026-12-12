@@ -143,3 +143,7 @@ QA-only B002: once at living HP ≤60%, +20% physical/magic defense, 10% additio
 ## V0.2.46 — B003 酒吞童子・鬼王狂怒
 
 QA-only B003, HP ≤30% once per battle, ATK +40%, AS +10% until death. Existing remaining ordinary attack progress is rescaled once (same precedent as E022). No heal, cleanse, damage reduction, movement change or new active skill. B002 devour and reinforcements remain pending; ordinary W1–50 and schema30 unchanged.
+
+## V0.2.47 — B003 酒吞童子・鬼王重擊
+
+W150 QA 可選B003。x≤15開始蓄力3000ms，停止移動與普攻；命中時攻擊力×6，沿用據點傷害及結界。暈眩或定身取消蓄力，完成或取消時開始20000ms冷卻。沉默阻止開始，不取消已開始蓄力。狀態欄位 heavyAt、heavyUntil、heavyNext、heavyLast。狂怒保持原數值；普通W50及存檔不變。
