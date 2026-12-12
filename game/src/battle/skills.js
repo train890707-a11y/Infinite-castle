@@ -1,6 +1,6 @@
-import {enemyDef,enemyReduction,damageEnemy,gluttonBody} from "./enemy-defense.js?v=02490";
-import {forbiddenState,forbiddenDamage} from "./forbidden.js?v=02490";
-import {curseState} from "./curse.js?v=02490";
+import {enemyDef,enemyReduction,damageEnemy,gluttonBody} from "./enemy-defense.js?v=02500";
+import {forbiddenState,forbiddenDamage} from "./forbidden.js?v=02500";
+import {curseState} from "./curse.js?v=02500";
 import {precisionFocus} from "./archer.js";
 function tigerDamage(e,power,penetration,time){return power*100/(100+enemyDef(e,"pdef",time)*(e.poisonUntil>=time?.9:1)*(1-Math.min(.8,Math.max(0,penetration))))*(e.weakUntil>time?1.1:1)}
 function trueDamage(e,power,time){if(e.invulnerableUntil>time||e.template.invulnerable)return 0;return Math.max(0,power*(e.template.kind==="S"?1.35:1)*(e.weakUntil>time?1.1:1)*(1-Math.max(0,Math.min(1,e.damageReduction??e.template.damageReduction??0))))}

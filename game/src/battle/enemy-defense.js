@@ -6,7 +6,7 @@ export function gluttonBody(e,time){
 export function gluttonActive(e,time){return e.template.id==='B002'&&e.gluttonAt!==undefined&&e.gluttonAt<=time&&time<e.gluttonUntil}
 export function enemyDef(e,key,time){return (e.template[key]||0)*(gluttonActive(e,time)?1.2:1)}
 export function enemyReduction(e,time){return gluttonActive(e,time)?.9:1}
-export function damageEnemy(e,damage,time){e.hp=Math.max(0,e.hp-damage);gluttonBody(e,time);demonKingRage(e,time);return damage}
+export function damageEnemy(e,damage,time){e.hp=Math.max(0,e.hp-damage);gluttonBody(e,time);demonKingRage(e,time);serpentAwakening(e,time);return damage}
 
 // B003 鬼王狂怒：一次性血量被動，永久至死亡；不修改模板或任何控制狀態。
 export function demonKingRage(e,time){
@@ -14,3 +14,15 @@ export function demonKingRage(e,time){
   e.demonRageAt=time;return true;
 }
 export function demonKingRaging(e){return e.template.id==='B003'&&e.demonRageAt!==undefined&&e.hp>0}
+
+// B005 決策57-C: permanent HP phases, direct replacement, never stack or revert.
+// The cooldown factor is available for new skills; existing-CD rescaling is not decided.
+export function serpentAwakening(e,time){
+  if(e.template.id!=="B005"||!(e.hp>0)||!(e.maxHp>0))return false;
+  const phase=e.hp<=e.maxHp*.4?3:e.hp<=e.maxHp*.75?2:1;
+  if(phase<=(e.serpentPhase??1))return false;
+  e.serpentPhase=phase;e.serpentPhaseAt=time;return true;
+}
+export function serpentAttackFactor(e){return e.template.id!=="B005"?1:e.serpentPhase===3?1.6:e.serpentPhase===2?1.3:1}
+export function serpentSpeedFactor(e){return e.template.id==="B005"&&e.serpentPhase===3?1.3:1}
+export function serpentCooldownFactor(e){return e.template.id==="B005"&&e.serpentPhase===3?.7:1}

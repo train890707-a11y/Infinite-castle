@@ -521,6 +521,27 @@
       "waterResist": -40,
       "iceResist": -30,
       "controlResist": 80
+    },
+    {
+      "id": "B005",
+      "name": "八岐大蛇",
+      "kind": "G",
+      "boss": true,
+      "hp": 12000,
+      "atk": 240,
+      "pdef": 100,
+      "mdef": 100,
+      "speed": 2,
+      "interval": 2500,
+      "range": 15,
+      "points": 99,
+      "gold": 1000,
+      "wave": 200,
+      "waterResist": 50,
+      "darkResist": 40,
+      "lightningResist": -30,
+      "lightResist": -25,
+      "controlResist": 80
     }
   ],
   "waves": [
