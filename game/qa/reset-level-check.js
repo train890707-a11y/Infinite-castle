@@ -1,0 +1,31 @@
+import {previewResetEquipment} from '../src/equipment/reset-level.js?v=02850';
+export function resetLevelChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const [u,v]=units.filter(x=>x.kind==='character').map(x=>x.id),f=units.find(x=>x.kind==='facility').id;
+ const make=(id,category='light',level='1',location={kind:'bag'},locked=false)=>({id,name:id,quality:'normal',category,level,core:{kind:data.pools[data.categories.find(c=>c.id===category).slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location});
+ const worn=(id,category,level,unitId=u,locked=false)=>make(id,category,level,{kind:'equipped',unitId,slot:data.categories.find(c=>c.id===category).slot},locked);
+ const a=worn('a','light','22'),b=worn('b','ring','21'),c=worn('c','magic','30',u,true),d=worn('d','facilityCore','25',f),e=worn('e','facilityModule','21',f);
+ const levels={[u]:'30',[v]:'30',[f]:'30'};const run=(xs,id=u,lv=levels,active=false)=>previewResetEquipment(xs,id,lv,data,units,active);
+ const full=Array.from({length:2000},(_,i)=>make('full'+i));
+ check('Lv21保留',()=>eq(run([b]).items[0].location,b.location));
+ check('Lv22自動卸除',()=>eq(run([a]).items[0].location,{kind:'bag'}));
+ check('三欄同時處理',()=>{const r=run([a,b,c]);eq(r.removed,['a','c']);eq(r.counts,{bag:2,equipped:1,overflow:0,total:3})});
+ check('鎖定裝備卸除仍鎖定',()=>eq(run([c]).items[0],{...c,location:{kind:'bag'}}));
+ check('設施核心模組邊界',()=>eq(run([d,e],f).removed,['d']));
+ check('其他單位不變',()=>{const x=worn('x','light','30',v);eq(run([a,x,d]).items.slice(1),[x,d])});
+ check('背包暫存不變',()=>{const x=make('x','light','99'),y=make('y','light','99',{kind:'overflow'});eq(run([a,x,y]).items.slice(1),[x,y])});
+ check('滿包無卸除可預覽',()=>eq(run([...full,b]).counts.bag,2000));
+ check('最後空位可卸除',()=>eq(run([...full.slice(1),a]).counts.bag,2000));
+ check('容量不足整次拒絕',()=>{const xs=[...full.slice(1),a,c],before=JSON.stringify(xs);bad(()=>run(xs));eq(JSON.stringify(xs),before)});
+ check('滿包不得產生暫存',()=>bad(()=>run([...full,a])));
+ check('未持有或未知單位拒絕',()=>{bad(()=>run([a],u,{}));bad(()=>run([],'bad',{'bad':'1'}))});
+ check('非法單位等級拒絕',()=>{for(const l of [0,30,'0','01','-1',null])bad(()=>run([] ,u,{[u]:l}))});
+ check('現有穿戴超限拒絕',()=>bad(()=>run([a],u,{[u]:'1'})));
+ check('大數等級精確',()=>{const n='999999999999999999999999999999';eq(run([worn('x','light',n)],u,{[u]:n}).removed,['x'])});
+ check('戰鬥及未明確狀態拒絕',()=>{bad(()=>run([a],u,levels,true));bad(()=>previewResetEquipment([a],u,levels,data,units))});
+ check('重複實體拒絕',()=>bad(()=>run([a,a])));
+ check('無裝備仍可預覽',()=>eq(run([]),{targetLevel:'1',removed:[],items:[],counts:{bag:0,equipped:0,overflow:0,total:0}}));
+ check('唯讀與深拷貝',()=>{const xs=[a,b],before=JSON.stringify([xs,levels,data,units]);const r=run(xs);r.items[0].core.ratio=.9;r.items[1].location.unitId='bad';eq(JSON.stringify([xs,levels,data,units]),before);eq(run(xs).targetLevel,'1')});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
