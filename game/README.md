@@ -392,3 +392,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.109 — 隔離檔案確認流程（候選）
 依決策345/374，整合既有檔案驗證及確認取消流程，防止過期讀檔結果；僅記憶體確認，不提交、不覆寫、不遷移。
+
+
+## V0.2.110 — 隔離原生恢復通知 QA（候選）
+依決策349/350/374，使用既有原生IndexedDB隔離介面驗證恢復通知與唯讀行為；不新增時間欄位、不修復或覆寫、不接玩家存檔。
