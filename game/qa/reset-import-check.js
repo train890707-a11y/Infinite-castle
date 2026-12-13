@@ -1,0 +1,33 @@
+import {validateResetCheckpointImport} from '../src/equipment/reset-checkpoint-import.js?v=021020';
+import {exportResetCheckpoint} from '../src/equipment/reset-checkpoint-export.js?v=021000';
+import {sealResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession,restoreResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetImportChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error('unexpected value')};
+ const bad=async(f,message)=>{try{await f()}catch(e){if(message)eq(e.message,message);return}throw Error('expected rejection')};
+ const account={owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:10n**100n,active:null,draft:null};
+ const item={id:'w',name:'w',quality:'normal',category:'light',level:'22',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:true,location:{kind:'equipped',unitId:u,slot:'armor'}};
+ const s=createResetSession(account,[item],data,units),initial=await sealResetCheckpoint(s.exportCheckpoint(),data,units);
+ const act={operationId:'a',expectedSequence:0n,unitId:u,inBattle:false};s.submit(act);const latest=await sealResetCheckpoint(s.exportCheckpoint(),data,units);
+ const validate=t=>validateResetCheckpointImport(t,data,units);
+ const field=(node,k)=>node[1].find(x=>x[0]===k)[1];
+ const mutate=async f=>{const e=JSON.parse(initial),p=JSON.parse(e[2]);f(p);e[2]=JSON.stringify(p);e[3]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e[2]))),b=>b.toString(16).padStart(2,'0')).join('');return JSON.stringify(e)};
+ await check('匯出後匯入前驗證保留原始JSON',async()=>{const e=await exportResetCheckpoint({read:async()=>({main:latest,backup:null})},data,units),r=await validate(e.json);eq(r.json,latest);eq(r.checkpoint.sequence,1n)});
+ await check('大數及交易ID精確驗證',async()=>{const {checkpoint:c}=await validate(latest);eq(c.account.gold,account.gold+456n);eq(c.committedIds.join(','),'a');eq(c.items[0].locked,true);eq(c.items[0].location.kind,'bag')});
+ await check('原有合法裝備引用及位置保留',async()=>{const {checkpoint:c}=await validate(initial);eq(c.items[0].location.unitId,u);eq(c.items[0].location.slot,'armor')});
+ await check('非文字或非JSON拒絕',async()=>{for(const x of [null,{},'','{','null'])await bad(()=>validate(x))});
+ await check('摘要損壞拒絕',async()=>{const e=JSON.parse(initial);e[3]='0'.repeat(64);await bad(()=>validate(JSON.stringify(e)),'checkpoint integrity mismatch')});
+ await check('不相容外層版本拒絕',async()=>{const e=JSON.parse(initial);e[1]=2;await bad(()=>validate(JSON.stringify(e)),'invalid integrity envelope')});
+ await check('正確摘要但不相容內層版本拒絕',async()=>bad(async()=>validate(await mutate(p=>p[1]=2)),'unsupported checkpoint format'));
+ await check('正確摘要但負金幣拒絕',async()=>bad(async()=>validate(await mutate(p=>field(field(p[2],'account'),'gold')[1]='-1')),'invalid checkpoint account'));
+ await check('正確摘要但未知角色拒絕',async()=>bad(async()=>validate(await mutate(p=>field(field(p[2],'account'),'owned')[1][0][1]='UNKNOWN')),'invalid checkpoint investment'));
+ await check('正確摘要但非法裝備引用拒絕',async()=>bad(async()=>validate(await mutate(p=>field(field(field(p[2],'items')[1][0],'location'),'unitId')[1]='UNKNOWN'))));
+ await check('正確摘要但序號及ID不一致拒絕',async()=>bad(async()=>validate(await mutate(p=>field(p[2],'sequence')[1]='1')),'invalid checkpoint sequence or IDs'));
+ await check('回傳預覽隔離且不改來源',async()=>{const r=await validate(latest);r.checkpoint.account.gold=0n;eq((await validate(latest)).checkpoint.account.gold,account.gold+456n);eq(r.json,latest)});
+ await check('非同步驗證前隔離規則',async()=>{const d=structuredClone(data),us=structuredClone(units),p=validateResetCheckpointImport(initial,d,us);us.length=0;eq((await p).checkpoint.account.gold,account.gold)});
+ await check('舊有效資料僅驗證不表示允許覆寫',async()=>{eq((await validate(initial)).checkpoint.sequence,0n);eq(s.exportCheckpoint().sequence,1n);eq((await validate(latest)).checkpoint.sequence,1n)});
+ await check('驗證保留既有防重資訊而不提交',async()=>{const r=await validate(latest),session=restoreResetSession(r.checkpoint,data,units);await bad(()=>session.submit({...act,unitId:v,expectedSequence:1n}),'duplicate operation');eq(s.exportCheckpoint().sequence,1n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
