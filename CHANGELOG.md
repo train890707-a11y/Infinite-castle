@@ -410,3 +410,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.95 — 重置檢查點隔離儲存介面（候選）
 依技術決策327/333/334/340/353，注入記憶體Storage Adapter，以完整主備份比較交換拒絕舊狀態覆蓋；先驗證封裝再提交。非IndexedDB、正式持久化、跨分頁或防回滾。Schema30、W50不變。
+
+
+## V0.2.96 — 隔離 IndexedDB 儲存介面（候選）
+依技術決策326/327/333/334/335/353/374，獨立QA資料庫內以單筆readwrite交易比較交換主備份，交易完成才回報成功。正式存檔及既有QA Store不變。Node只測開啟防護及錯誤傳遞，原生IndexedDB另由瀏覽器專項驗證。

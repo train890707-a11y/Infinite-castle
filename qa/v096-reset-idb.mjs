@@ -1,0 +1,8 @@
+import {createResetCheckpointIDB,resetCheckpointQAPrefix} from '../game/src/equipment/reset-checkpoint-idb.js';
+const results=[];const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+let calls=0;globalThis.indexedDB={open(){calls++;throw Error('mock open failure')}};
+await check('正式及非隔離資料庫名稱在開啟前拒絕',async()=>{for(const n of ['InfiniteCastleGame','InfiniteCastleDeveloperQA1','',null,resetCheckpointQAPrefix,resetCheckpointQAPrefix+'bad/name']){try{await createResetCheckpointIDB(n);throw Error('accepted')}catch(e){if(e.message!=='isolated QA database required')throw e}}if(calls!==0)throw Error('unexpected open')});
+await check('隔離資料庫開啟錯誤傳遞',async()=>{try{await createResetCheckpointIDB(resetCheckpointQAPrefix+'node');throw Error('accepted')}catch(e){if(e.message!=='mock open failure')throw e}if(calls!==1)throw Error('open count')});
+await check('非同步開啟錯誤傳遞',async()=>{globalThis.indexedDB={open(){const r={error:Error('mock asynchronous error')};queueMicrotask(()=>r.onerror());return r}};try{await createResetCheckpointIDB(resetCheckpointQAPrefix+'node');throw Error('accepted')}catch(e){if(e.message!=='mock asynchronous error')throw e}});
+await check('開啟阻塞拒絕且遲到連線關閉',async()=>{let closed=0;globalThis.indexedDB={open(){const r={result:{close(){closed++}}};queueMicrotask(()=>{r.onblocked();r.onsuccess()});return r}};try{await createResetCheckpointIDB(resetCheckpointQAPrefix+'node');throw Error('accepted')}catch(e){if(e.message!=='checkpoint database blocked')throw e}if(closed!==1)throw Error('late connection not closed')});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
