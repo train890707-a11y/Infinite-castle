@@ -4,8 +4,8 @@ import {restoreResetSession} from './reset-session.js?v=02890';
 // publish only a fully sealed result. Not IndexedDB or cross-tab persistence.
 export async function createResetCheckpointStore(initial,data,units){
  const rules=structuredClone({data,units});
- let current=await openResetCheckpoint(initial,rules.data,rules.units), sealed=initial, tail=Promise.resolve();
- const read=()=>({checkpoint:structuredClone(current),sealed});
+ let current=await openResetCheckpoint(initial,rules.data,rules.units), sealed=initial, backup=null, tail=Promise.resolve();
+ const read=()=>({checkpoint:structuredClone(current),sealed,backup});
  function submit(request){
   // Capture primitive request values before waiting in the queue.
   let input;
@@ -15,7 +15,7 @@ export async function createResetCheckpointStore(initial,data,units){
    const result=session.submit(input);
    const next=session.exportCheckpoint();
    const envelope=await sealResetCheckpoint(next,rules.data,rules.units);
-   current=next;sealed=envelope;
+   backup=sealed;current=next;sealed=envelope;
    return {...result,sealed:envelope};
   });
   tail=task.catch(()=>{});

@@ -1,0 +1,36 @@
+import {createResetCheckpointStore} from '../src/equipment/reset-checkpoint-store.js?v=02940';
+import {sealResetCheckpoint,openResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {selectResetCheckpoint} from '../src/equipment/reset-checkpoint-recovery.js?v=02930';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetBackupChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=async f=>{try{await f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null});
+ const make=(id,location={kind:'bag'})=>({id,name:id,quality:'normal',category:'light',level:'22',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:true,location});
+ const create=async(a=account(),items=[])=>createResetCheckpointStore(await sealResetCheckpoint(createResetSession(a,items,data,units).exportCheckpoint(),data,units),data,units);
+ const act=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ const next=(o={})=>act({operationId:'b',expectedSequence:1n,unitId:v,...o});
+ const open=t=>openResetCheckpoint(t,data,units);
+ const unchanged=(s,r)=>{eq(s.read().sealed,r.sealed);eq(s.read().backup,r.backup);eq(s.read().checkpoint.sequence,r.checkpoint.sequence)};
+ await check('初始主檔有效且無備份',async()=>{const s=await create(),r=s.read();eq(r.backup,null);eq((await open(r.sealed)).sequence,0n)});
+ await check('首次成功保留原主檔',async()=>{const s=await create(),r=s.read();await s.submit(act());eq(s.read().backup,r.sealed);eq((await open(s.read().backup)).account.gold,9n)});
+ await check('第二次成功只保留上一主檔',async()=>{const s=await create();await s.submit(act());const r=s.read();await s.submit(next());eq(s.read().backup,r.sealed);eq((await open(s.read().backup)).sequence,1n);eq((await open(s.read().sealed)).sequence,2n)});
+ await check('主備份均為完整可解碼封裝',async()=>{const s=await create();await s.submit(act());await s.submit(next());eq((await open(s.read().backup)).account.gold,465n);eq((await open(s.read().sealed)).account.gold,624n)});
+ await check('首筆失敗不生成備份',async()=>{const s=await create(),r=s.read();await bad(()=>s.submit(act({inBattle:true})));unchanged(s,r)});
+ await check('重複ID不輪替備份',async()=>{const s=await create();await s.submit(act());const r=s.read();await bad(()=>s.submit(next({operationId:'a'})));unchanged(s,r)});
+ await check('過期序號不輪替備份',async()=>{const s=await create();await s.submit(act());const r=s.read();await bad(()=>s.submit(next({expectedSequence:0n})));unchanged(s,r)});
+ await check('超前序號不輪替備份',async()=>{const s=await create(),r=s.read();await bad(()=>s.submit(next()));unchanged(s,r)});
+ await check('失敗後成功仍保留正確上一主檔',async()=>{const s=await create();await s.submit(act());const r=s.read();await bad(()=>s.submit(next({inBattle:true})));await s.submit(next());eq(s.read().backup,r.sealed)});
+ await check('並行同序號僅輪替一次',async()=>{const s=await create(),r=s.read();const a=await Promise.allSettled([s.submit(act()),s.submit(act({operationId:'b',unitId:v}))]);eq(a[0].status,'fulfilled');eq(a[1].status,'rejected');eq(s.read().backup,r.sealed);eq(s.read().checkpoint.sequence,1n)});
+ await check('並行合法序號保留最近上一主檔',async()=>{const s=await create();const [a,b]=await Promise.all([s.submit(act()),s.submit(next())]);eq(s.read().backup,a.sealed);eq(s.read().sealed,b.sealed)});
+ await check('等待封裝時主備份不提前更新',async()=>{const s=await create();await s.submit(act());const r=s.read(),p=s.submit(next());unchanged(s,r);await p;eq(s.read().backup,r.sealed)});
+ await check('容量不足不輪替',async()=>{const s=await create(account(),[...Array.from({length:2000},(_,i)=>make('b'+i)),make('w',{kind:'equipped',unitId:u,slot:'armor'})]),r=s.read();await bad(()=>s.submit(act()));unchanged(s,r)});
+ await check('快照修改不影響主備份',async()=>{const s=await create();await s.submit(act());const r=s.read(),m=r.sealed,b=r.backup;r.sealed='bad';r.backup='bad';r.checkpoint.account.gold=0n;eq(s.read().sealed,m);eq(s.read().backup,b);eq(s.read().checkpoint.account.gold,465n)});
+ await check('實際主備份可由唯讀恢復模組選擇',async()=>{const s=await create();await s.submit(act());await s.submit(next());const r=s.read();eq((await selectResetCheckpoint(r.sealed,r.backup,data,units)).source,'main');const b=await selectResetCheckpoint('broken',r.backup,data,units);eq(b.source,'backup');eq(b.checkpoint.sequence,1n);eq(b.possibleProgressLoss,true)});
+ await check('備份保留當時裝備與操作ID',async()=>{const s=await create(account(),[make('w',{kind:'equipped',unitId:u,slot:'armor'})]);await s.submit(act());await s.submit(next());const b=await open(s.read().backup);eq(b.committedIds.join(','),'a');eq(b.items[0].location.kind,'bag');eq(b.items[0].locked,true)});
+ await check('獨立記憶體實例互不輪替',async()=>{const a=await create(),b=await create();await a.submit(act());eq(b.read().backup,null);eq(b.read().checkpoint.sequence,0n)});
+ await check('大數備份保持精確',async()=>{const a=account();a.gold=10n**100n+7n;const s=await create(a);await s.submit(act());eq((await open(s.read().backup)).account.gold,a.gold)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
