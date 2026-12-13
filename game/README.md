@@ -251,3 +251,6 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.73
 - 基礎掉落與品質機率公開查詢：五來源、三品質池、首通保證；不公開 Wave 成長、特殊池及個別機率。不接正式 UI 或存檔。
+
+## V0.2.74
+- Main account equipment unlock projection from historical highest cleared Wave: initial wear/drop, W10 strengthen, W20 dismantle/auto-dismantle, W25 shop, W50 reroll/craft/catalog. Pure query; no UI, save, rebirth catalog access or transaction integration.
