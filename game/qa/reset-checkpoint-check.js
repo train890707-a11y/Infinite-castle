@@ -1,0 +1,35 @@
+import {createResetSession,restoreResetSession} from '../src/equipment/reset-session.js?v=02890';
+export function resetCheckpointChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null,tree:{rank:2}});
+ const make=(id,location={kind:'bag'})=>({id,name:id,quality:'normal',category:'light',level:'22',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:true,location});
+ const worn=()=>make('w',{kind:'equipped',unitId:u,slot:'armor'});
+ const create=(a=account(),items=[])=>createResetSession(a,items,data,units);
+ const restore=c=>restoreResetSession(c,data,units);
+ const action=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ const once=()=>{const s=create(account(),[worn()]);s.submit(action());return s};
+ check('初始檢查點可還原',()=>{const c=create().exportCheckpoint(),s=restore(c);eq(c.committedIds.length,0);eq(s.snapshot().sequence,0n);eq(s.submit(action()).refund,'456')});
+ check('成功交易檢查點完整保留',()=>{const c=once().exportCheckpoint(),s=restore(c),r=s.snapshot();eq(c.committedIds[0],'a');eq(r.sequence,1n);eq(r.account.gold,465n);eq(r.account.levels[u],1n);eq(r.account.spent[u],0n);eq(r.account.tree.rank,2);eq(r.items[0].location.kind,'bag');eq(r.items[0].locked,true)});
+ check('還原後成功ID不可重複',()=>{const s=restore(once().exportCheckpoint());bad(()=>s.submit(action({unitId:v,expectedSequence:1n})));eq(s.snapshot().account.gold,465n)});
+ check('還原後舊與超前序號拒絕',()=>{const s=restore(once().exportCheckpoint());for(const expectedSequence of [0n,2n])bad(()=>s.submit(action({operationId:'b',unitId:v,expectedSequence})));eq(s.snapshot().sequence,1n)});
+ check('還原後新ID依序提交',()=>{const s=restore(once().exportCheckpoint()),r=s.submit(action({operationId:'b',unitId:v,expectedSequence:1n}));eq(r.sequence,2n);eq(r.account.gold,624n);eq(s.exportCheckpoint().committedIds.join(','),'a,b')});
+ check('二次還原仍保留所有成功ID',()=>{const s=restore(once().exportCheckpoint());s.submit(action({operationId:'b',unitId:v,expectedSequence:1n}));const t=restore(s.exportCheckpoint());eq(t.snapshot().sequence,2n);for(const operationId of ['a','b'])bad(()=>t.submit(action({operationId,expectedSequence:2n})));eq(t.snapshot().account.gold,624n)});
+ check('失敗操作不寫入檢查點且可重試',()=>{const s=create();bad(()=>s.submit(action({inBattle:true})));const c=s.exportCheckpoint();eq(c.sequence,0n);eq(c.committedIds.length,0);eq(restore(c).submit(action()).sequence,1n)});
+ check('檢查點輸出與來源隔離',()=>{const s=once(),c=s.exportCheckpoint();c.account.gold=0n;c.items[0].locked=false;c.committedIds[0]='x';const r=s.exportCheckpoint();eq(r.account.gold,465n);eq(r.items[0].locked,true);eq(r.committedIds[0],'a')});
+ check('還原後輸入與新session隔離',()=>{const c=once().exportCheckpoint(),s=restore(c);c.account.gold=0n;c.items[0].location.kind='overflow';c.committedIds.length=0;eq(s.snapshot().account.gold,465n);eq(s.snapshot().items[0].location.kind,'bag');bad(()=>s.submit(action({unitId:v,expectedSequence:1n})))});
+ check('獨立檢查點不混用帳號',()=>{const a=once(),b=create({...account(),gold:1000n});const x=restore(a.exportCheckpoint()),y=restore(b.exportCheckpoint());eq(x.snapshot().account.gold,465n);eq(y.submit(action()).account.gold,1456n);eq(x.snapshot().sequence,1n)});
+ check('非法序號拒絕',()=>{const c=create().exportCheckpoint();for(const sequence of [-1n,0,'0',null])bad(()=>restore({...c,sequence}))});
+ check('序號與成功ID數不一致拒絕',()=>{const c=once().exportCheckpoint();bad(()=>restore({...c,sequence:2n}));bad(()=>restore({...c,committedIds:[]}))});
+ check('重複及非法成功ID拒絕',()=>{const c=once().exportCheckpoint();bad(()=>restore({...c,sequence:2n,committedIds:['a','a']}));for(const id of ['', ' ',null,1])bad(()=>restore({...c,committedIds:[id]}))});
+ check('非法帳號金幣拒絕',()=>{const c=create().exportCheckpoint();for(const gold of [-1n,9,'9',null])bad(()=>restore({...c,account:{...c.account,gold}}))});
+ check('非法單位及重複所有權拒絕',()=>{const c=create().exportCheckpoint();for(const owned of [[u,u],['base'],['bad']])bad(()=>restore({...c,account:{...c.account,owned}}))});
+ check('缺失與不一致投入拒絕',()=>{const c=create().exportCheckpoint();delete c.account.spent[u];bad(()=>restore(c));const d=once().exportCheckpoint();d.account.spent[u]=1n;bad(()=>restore(d))});
+ check('非法裝備及重複實體拒絕',()=>{const c=once().exportCheckpoint();bad(()=>restore({...c,items:[c.items[0],c.items[0]]}));bad(()=>restore({...c,items:[{...c.items[0],quality:'bad'}]}))});
+ check('重置後超限穿戴及未取得穿戴拒絕',()=>{const c=once().exportCheckpoint();bad(()=>restore({...c,items:[worn()]}));const d=create(account(),[worn()]).exportCheckpoint();d.account.owned=[v];bad(()=>restore(d))});
+ check('背包超容量拒絕且原檢查點不變',()=>{const c=create().exportCheckpoint();c.items=Array.from({length:2001},(_,i)=>make('b'+i));bad(()=>restore(c));eq(c.items.length,2001);eq(c.sequence,0n)});
+ check('大數與戰鬥限制還原後維持',()=>{const a=account();a.gold=10n**100n;a.spent[u]=10n**90n+3n;const s=restore(create(a).exportCheckpoint());bad(()=>s.submit(action({inBattle:true})));eq(s.submit(action()).account.gold,a.gold+a.spent[u]*4n/5n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
