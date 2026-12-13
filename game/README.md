@@ -384,3 +384,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.107 — 隔離 JSON 備份檔案（候選）
 依技術決策344/342/343/374，將既有已驗證匯出原樣轉成JSON Blob，新增合成資料下載QA；不接正式存檔、不新增正式檔名或覆寫規則。
+
+
+## V0.2.108 — 隔離 JSON 檔案匯入前驗證（候選）
+依技術決策342/343/345/374，嚴格UTF-8讀取外部JSON檔案並沿用既有驗證，新增合成檔案選取QA；不提交、不遷移、不接正式存檔。
