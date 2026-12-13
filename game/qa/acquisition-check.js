@@ -1,0 +1,31 @@
+import {acquireVictoryRewards,emptyAcquisitionStats} from '../src/equipment/acquisition.js?v=02630';
+import {createEquipmentItem} from '../src/equipment/item.js?v=02590';
+export function acquisitionChecks(data,units){
+ const results=[];const check=(name,fn)=>{try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const make=id=>createEquipmentItem(data,units,{id,quality:'normal',source:'QA',acquiredAt:0,draws:[.3,0,.5]});const a=make('a'),b=make('b');const t=data.specialTemplates[0],c=data.categories.find(c=>c.id===t.category),q=data.qualities.find(q=>q.id===t.quality);const special={...make('s'),quality:t.quality,category:t.category,name:t.name,templateId:t.id,intrinsicText:t.intrinsicText,core:{kind:t.core,ratio:1},extras:data.pools[c.slot].extra.slice(0,q.extraCount).map(kind=>({kind,ratio:1}))};
+ const opts={victory:true,inBattle:false,unlocked:true};const run=(xs=[],ys=[a],sel=[],o=opts,stats=emptyAcquisitionStats(),stones='0')=>acquireVictoryRewards(xs,ys,stones,stats,sel,data,units,o);
+ check('空批次',()=>eq(run([],[]).receipt.acquired,0));
+ check('新取得品質統計',()=>eq(run().stats.quality.normal,'1'));
+ check('來源統計',()=>eq(run().stats.source.QA,'1'));
+ check('歷史最高等級',()=>eq(run().stats.highestLevel,'1'));
+ check('普通裝備入包',()=>eq(run().items[0].id,'a'));
+ check('自動分解仍計取得',()=>{const r=run([],[a],['normal']);eq(r.stats.quality.normal,'1');eq(r.items.length,0);eq(r.stones,'1');eq(r.stats.dismantled.normal,'1')});
+ check('特殊先登錄再分解',()=>{const r=run([],[special],[t.quality]);eq(r.stats.discovered[0],t.id);eq(r.stats.special[t.id],'1');eq(r.items.length,0);eq(r.stones,t.quality==='legendary'?'20':'40')});
+ check('已發現特殊不重複登錄',()=>{const r=run([],[special],[t.quality]);const z=run([],[{...special,id:'s2'}],[t.quality],opts,r.stats,r.stones);eq(z.stats.discovered.length,1);eq(z.stats.special[t.id],'2')});
+ check('未解鎖不執行',()=>eq(run([],[a],['normal'],{...opts,unlocked:false}).items.length,1));
+ check('非勝利拒絕',()=>bad(()=>run([],[a],[],{...opts,victory:false})));
+ check('戰鬥拒絕',()=>bad(()=>run([],[a],[],{...opts,inBattle:true})));
+ check('重複ID拒絕',()=>{bad(()=>run([a],[a]));bad(()=>run([],[a,a]))});
+ check('既有背包不重新掃描',()=>eq(run([b],[a],['normal']).items[0].id,'b'));
+ check('既有暫存拒絕新結算',()=>bad(()=>run([{...b,location:{kind:'overflow'}}])));
+ const full=Array.from({length:2000},(_,i)=>make('f'+i));
+ check('第2000件入包後依序溢出',()=>{const r=run(full.slice(1),[a,b]);eq(r.receipt.bag.join(','),'a');eq(r.receipt.overflow.join(','),'b');eq(r.blocksNewBattle,true);eq(r.items.at(-1).location.kind,'overflow')});
+ check('滿包先分解不造成溢出',()=>{const r=run(full,[a],['normal']);eq(r.items.length,2000);eq(r.blocksNewBattle,false);eq(r.stones,'1')});
+ check('溢出也計取得',()=>eq(run(full,[a]).stats.quality.normal,'1'));
+ check('新獎勵須Lv1且未鎖定',()=>{bad(()=>run([],[{...a,level:'2'}]));bad(()=>run([],[{...a,locked:true}]))});
+ check('未知選項拒絕',()=>bad(()=>run([],[a],['bad'])));
+ check('大數精確結算',()=>eq(run([],[a],['normal'],opts,emptyAcquisitionStats(),'999999999999999999999').stones,'1000000000000000000000'));
+ check('原資料不變',()=>{const s=emptyAcquisitionStats(),before=JSON.stringify([a,s]);const r=run([],[a],[],opts,s);r.items[0].core.ratio=.9;bad(()=>run([],[a,a],[],opts,s));eq(JSON.stringify([a,s]),before)});
+ check('任意來源鍵安全統計',()=>eq(run([],[{...a,source:'__proto__'}]).stats.source['__proto__'],'1'));
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
