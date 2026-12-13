@@ -1,0 +1,31 @@
+import {createResetSession} from '../src/equipment/reset-session.js?v=02880';
+export function resetSessionChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null,tree:{rank:2}});
+ const make=(id,location={kind:'bag'})=>({id,name:id,quality:'normal',category:'light',level:'22',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:true,location});
+ const worn=()=>make('w',{kind:'equipped',unitId:u,slot:'armor'});
+ const create=(a=account(),items=[])=>createResetSession(a,items,data,units);
+ const action=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ check('初始提交序號及快照',()=>{const s=create();eq(s.snapshot().sequence,0n);eq(s.snapshot().account.gold,9n)});
+ check('成功一次提交完整狀態',()=>{const s=create(account(),[worn()]);const r=s.submit(action());eq(r.sequence,1n);eq(r.operationId,'a');eq(r.refund,'456');eq(r.account.levels[u],1n);eq(r.account.spent[u],0n);eq(r.account.gold,465n);eq(r.items[0].location.kind,'bag');eq(r.items[0].locked,true);eq(s.snapshot().sequence,1n)});
+ check('相同操作ID拒絕即使序號更新',()=>{const s=create();s.submit(action());bad(()=>s.submit(action({expectedSequence:1n,unitId:v})));eq(s.snapshot().account.gold,465n);eq(s.snapshot().sequence,1n)});
+ check('不同ID舊序號拒絕',()=>{const s=create();s.submit(action());bad(()=>s.submit(action({operationId:'b',unitId:v})));eq(s.snapshot().account.levels[v],30n);eq(s.snapshot().sequence,1n)});
+ check('依最新序號連續重置兩單位',()=>{const s=create();s.submit(action());const r=s.submit(action({operationId:'b',expectedSequence:1n,unitId:v}));eq(r.sequence,2n);eq(r.account.gold,624n);eq(r.account.spent[v],0n);eq(r.account.levels[u],1n)});
+ check('新ID不能再次返還已重置單位',()=>{const s=create();s.submit(action());bad(()=>s.submit(action({operationId:'b',expectedSequence:1n})));eq(s.snapshot().sequence,1n);eq(s.snapshot().account.gold,465n)});
+ check('失敗不消耗提交序號且可更正重試',()=>{const s=create();bad(()=>s.submit(action({inBattle:true})));eq(s.snapshot().sequence,0n);eq(s.submit(action()).sequence,1n)});
+ check('未明戰鬥狀態拒絕',()=>{const s=create();bad(()=>s.submit(action({inBattle:undefined})));eq(s.snapshot().sequence,0n)});
+ check('帳號戰鬥中拒絕',()=>{const s=create({...account(),active:{id:'b'}});bad(()=>s.submit(action()));eq(s.snapshot().account.gold,9n)});
+ check('部署草稿拒絕',()=>{const s=create({...account(),draft:{}});bad(()=>s.submit(action()));eq(s.snapshot().sequence,0n)});
+ check('非法操作ID拒絕',()=>{const s=create();for(const operationId of [undefined,null,0,'','  '])bad(()=>s.submit(action({operationId})));eq(s.snapshot().sequence,0n)});
+ check('非法及超前序號拒絕',()=>{const s=create();for(const expectedSequence of [undefined,null,0,'0',-1n,1n])bad(()=>s.submit(action({expectedSequence})));eq(s.snapshot().sequence,0n)});
+ check('容量不足不提交任何欄位',()=>{const s=create(account(),[...Array.from({length:2000},(_,i)=>make('b'+i)),worn()]);bad(()=>s.submit(action()));const r=s.snapshot();eq(r.sequence,0n);eq(r.account.gold,9n);eq(r.account.spent[u],571n);eq(r.items[2000].location.kind,'equipped')});
+ check('原始輸入隔離',()=>{const a=account(),xs=[worn()],s=create(a,xs);a.gold=999n;xs[0].location.kind='bag';const r=s.submit(action());eq(r.account.gold,465n);eq(r.removed[0],'w');eq(a.levels[u],30n)});
+ check('快照及回傳結果隔離',()=>{const s=create(account(),[worn()]);const a=s.snapshot();a.account.gold=999n;a.items[0].location.kind='bag';const r=s.submit(action());r.account.gold=0n;r.items[0].locked=false;r.account.tree.rank=8;const b=s.snapshot();eq(b.account.gold,465n);eq(b.items[0].locked,true);eq(b.account.tree.rank,2)});
+ check('獨立session不混用帳號或操作ID',()=>{const a=create(),b=create({...account(),gold:1000n});a.submit(action());eq(b.snapshot().sequence,0n);eq(b.submit(action()).account.gold,1456n);eq(a.snapshot().account.gold,465n)});
+ check('大數提交精確',()=>{const a=account();a.gold=10n**100n;a.spent[u]=10n**90n+3n;eq(create(a).submit(action()).account.gold,a.gold+a.spent[u]*4n/5n)});
+ check('缺失歷史投入不提交',()=>{const a=account();delete a.spent[u];const s=create(a);bad(()=>s.submit(action()));eq(s.snapshot().sequence,0n);eq(s.snapshot().account.gold,9n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
