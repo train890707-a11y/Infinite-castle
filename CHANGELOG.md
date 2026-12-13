@@ -406,3 +406,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.94 — 重置檢查點主備份同步輪替（候選）
 依技術決策333/334，單一記憶體提交成功且完整封裝後同步保留上一有效主檔為備份；失敗不輪替。非IndexedDB交易、正式持久化、跨分頁或防回滾。Schema30、W50不變。
+
+
+## V0.2.95 — 重置檢查點隔離儲存介面（候選）
+依技術決策327/333/334/340/353，注入記憶體Storage Adapter，以完整主備份比較交換拒絕舊狀態覆蓋；先驗證封裝再提交。非IndexedDB、正式持久化、跨分頁或防回滾。Schema30、W50不變。

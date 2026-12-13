@@ -1,0 +1,37 @@
+import {createResetCheckpointAdapter} from '../src/equipment/reset-checkpoint-adapter.js?v=02950';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+import {sealResetCheckpoint,openResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetAdapterChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=async f=>{try{await f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null});
+ const seal=(a=account())=>sealResetCheckpoint(createResetSession(a,[],data,units).exportCheckpoint(),data,units);
+ const open=t=>openResetCheckpoint(t,data,units);
+ const create=async(a=account())=>{const s=createResetCheckpointAdapter();await s.compareAndSwap(await s.read(),{main:await seal(a),backup:null});return s};
+ const act=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ const next=(o={})=>act({operationId:'b',expectedSequence:1n,unitId:v,...o});
+ const submit=(s,a)=>submitResetCheckpoint(s,a,data,units);
+ const same=async(s,p)=>{const r=await s.read();eq(r.main,p.main);eq(r.backup,p.backup)};
+ await check('空介面無主備份',async()=>{const s=createResetCheckpointAdapter();eq((await s.read()).main,null);eq((await s.read()).backup,null)});
+ await check('初始化完整主檔',async()=>{const s=await create();eq((await open((await s.read()).main)).sequence,0n)});
+ await check('首次提交主備份原子輪替',async()=>{const s=await create(),p=await s.read();const r=await submit(s,act());eq((await s.read()).main,r.sealed);eq((await s.read()).backup,p.main);eq(r.account.gold,465n)});
+ await check('第二筆保留上一主檔',async()=>{const s=await create();await submit(s,act());const p=await s.read();await submit(s,next());eq((await s.read()).backup,p.main);eq((await open((await s.read()).main)).account.gold,624n)});
+ await check('並行同序號只提交一次',async()=>{const s=await create();const r=await Promise.allSettled([submit(s,act()),submit(s,act({operationId:'b',unitId:v}))]);eq(r.filter(x=>x.status==='fulfilled').length,1);eq((await open((await s.read()).main)).sequence,1n)});
+ await check('過期主備份比較拒絕',async()=>{const s=await create(),p=await s.read();await submit(s,act());const q=await s.read();await bad(()=>s.compareAndSwap(p,{main:p.main,backup:p.main}));await same(s,q)});
+ await check('只改預期備份也拒絕',async()=>{const s=await create(),p=await s.read();await bad(()=>s.compareAndSwap({...p,backup:'wrong'},{main:p.main,backup:p.main}));await same(s,p)});
+ await check('非法輪替拒絕',async()=>{const s=await create(),p=await s.read();await bad(()=>s.compareAndSwap(p,{main:p.main,backup:null}));await same(s,p)});
+ await check('非法型別拒絕',async()=>{const s=await create(),p=await s.read();await bad(()=>s.compareAndSwap(p,{main:1,backup:p.main}));await same(s,p)});
+ await check('重複ID拒絕不寫入',async()=>{const s=await create();await submit(s,act());const p=await s.read();await bad(()=>submit(s,next({operationId:'a'})));await same(s,p)});
+ await check('戰鬥拒絕不寫入',async()=>{const s=await create(),p=await s.read();await bad(()=>submit(s,act({inBattle:true})));await same(s,p)});
+ await check('錯序拒絕不寫入',async()=>{const s=await create(),p=await s.read();await bad(()=>submit(s,next()));await same(s,p)});
+ await check('介面寫入失敗不回報成功',async()=>{const s=await create(),p=await s.read();await bad(()=>submit({...s,compareAndSwap:async()=>{throw Error('test write failure')}},act()));await same(s,p);eq((await submit(s,act())).sequence,1n)});
+ await check('讀取結果隔離',async()=>{const s=await create(),p=await s.read(),q=await s.read();q.main='bad';await same(s,p)});
+ await check('輸入請求快照隔離',async()=>{const s=await create(),a=act(),p=submit(s,a);a.unitId=v;eq((await p).account.levels[u],1n)});
+ await check('損壞主檔不自動覆蓋',async()=>{const s=createResetCheckpointAdapter();await s.compareAndSwap(await s.read(),{main:'bad',backup:null});const p=await s.read();await bad(()=>submit(s,act()));await same(s,p)});
+ await check('大數精確',async()=>{const a=account();a.gold=10n**100n;const s=await create(a);await submit(s,act());eq((await open((await s.read()).main)).account.gold,a.gold+456n)});
+ await check('獨立介面互不影響',async()=>{const a=await create(),b=await create();const p=await b.read();await submit(a,act());await same(b,p)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}

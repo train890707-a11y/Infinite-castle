@@ -1,0 +1,1 @@
+import fs from 'node:fs';import {resetAdapterChecks} from '../game/qa/reset-adapter-check.js';const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),'utf8'));const r=await resetAdapterChecks(read('../game/data/equipment.json'),read('../game/data/initial.json'));console.log(JSON.stringify(r,null,2));if(r.failed)process.exitCode=1;
