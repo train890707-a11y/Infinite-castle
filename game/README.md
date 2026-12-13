@@ -254,3 +254,6 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.74
 - Main account equipment unlock projection from historical highest cleared Wave: initial wear/drop, W10 strengthen, W20 dismantle/auto-dismantle, W25 shop, W50 reroll/craft/catalog. Pure query; no UI, save, rebirth catalog access or transaction integration.
+
+## V0.2.75
+- Fixed-count equipment strengthening target plan (+1/10/100/1000), per-level success rates and equipped level cap. MAX, cost rounding, resource debit, RNG and actual upgrades remain unimplemented. No UI or save integration.
