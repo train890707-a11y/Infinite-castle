@@ -1,0 +1,14 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+import {inventoryEvidence,resetTabsChecks} from '../game/qa/reset-tabs-check.js';
+import {createResetCheckpointAdapter} from '../game/src/equipment/reset-checkpoint-adapter.js';
+import {submitResetCheckpoint} from '../game/src/equipment/reset-checkpoint-persist.js';
+const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),'utf8'));
+const data=read('../game/data/equipment.json'),units=read('../game/data/initial.json').units;
+const results=[];const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+const a={name:'existing-fixture',version:1},b={name:'other-fixture',version:2};
+await check('inventory order independent',()=>assert.equal(inventoryEvidence([a,b],[b,a]).identical,true));
+await check('version change detected',()=>assert.equal(inventoryEvidence([a],[{...a,version:2}]).identical,false));
+await check('QA residue detected',()=>assert.equal(inventoryEvidence([],[{name:'InfiniteCastleResetCheckpointQA96-left',version:1}]).noQA96Remaining,false));
+await check('invalid metadata rejected',()=>assert.throws(()=>inventoryEvidence([{name:null,version:1}],[])));
+await check('orchestration with memory adapter, not native tabs',async()=>{const adapter=createResetCheckpointAdapter();let held;const remote=async(op,m)=>{if(op==='open')return true;if(op==='read')return adapter.read();if(op==='hold'){const pair=await adapter.read();held=()=>submitResetCheckpoint({read:async()=>pair,compareAndSwap:adapter.compareAndSwap},m.request,m.data,m.units).then(value=>({ok:true,value}),e=>({ok:false,error:e.message}));return true}if(op==='release')return held();throw Error('unknown')};const r=await resetTabsChecks(data,units,adapter,remote,'fixture');assert.equal(r.passed,7)});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;

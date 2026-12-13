@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>V0.2.97 跨分頁隔離 QA</title><h1>V0.2.97 跨分頁隔離 QA</h1><p>允許開啟彈出視窗。只使用本次隨機 QA96 資料庫；既有資料庫僅列出名稱及版本。</p><button id="run">執行測試</button><h2 id="result">尚未執行</h2><pre id="details"></pre><pre id="inventory"></pre><script type="module">
+import {createResetCheckpointIDB,resetCheckpointQAPrefix} from '../src/equipment/reset-checkpoint-idb.js?v=02960';
+import {inventoryEvidence,resetTabsChecks} from './reset-tabs-check.js?v=02970';
+const run=document.querySelector('#run'),result=document.querySelector('#result'),details=document.querySelector('#details'),inventory=document.querySelector('#inventory');
+run.onclick=async()=>{
+ run.disabled=true;result.textContent='執行中';details.textContent='';inventory.textContent='';
+ let before,after,adapter,child,bus,r,created=false;const errors=[],pending=new Map();let serial=0;
+ const channel=crypto.randomUUID(),name=resetCheckpointQAPrefix+channel;
+ function remote(op,args={}){return new Promise((resolve,reject)=>{const id=++serial;const timer=setTimeout(()=>{pending.delete(id);reject(Error('worker timeout: '+op))},10000);pending.set(id,m=>{clearTimeout(timer);m.ok?resolve(m.value):reject(Error(m.error))});bus.postMessage({kind:'request',id,op,...args})})}
+ try{
+  // Open synchronously under user activation; navigate only after inventory is captured.
+  child=window.open('about:blank','_blank');if(!child)throw Error('popup blocked');
+  before=await indexedDB.databases();if(before.some(x=>x.name.startsWith(resetCheckpointQAPrefix)))throw Error('pre-existing QA96 residue');
+  bus=new BroadcastChannel('reset-tabs-qa97-'+channel);
+  const ready=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('worker ready timeout')),10000);bus.onmessage=({data:m})=>{if(m.kind==='ready'){clearTimeout(timer);resolve()}else if(m.kind==='reply'){const f=pending.get(m.id);pending.delete(m.id);f?.(m)}}});
+  child.location.href='./reset-tabs-worker.html?channel='+channel;await ready;
+  const read=async p=>{const r=await fetch(p);if(!r.ok)throw Error('data fetch failed');return r.json()};
+  const data=await read('../data/equipment.json'),config=await read('../data/initial.json');
+  created=true;adapter=await createResetCheckpointIDB(name);r=await resetTabsChecks(data,config.units,adapter,remote,name);details.textContent=JSON.stringify(r,null,2);
+ }catch(e){errors.push(e.message)}finally{
+  if(bus&&child&&!child.closed){try{await remote('close')}catch(e){errors.push(e.message)}}
+  adapter?.close();child?.close();bus?.close();
+  if(created)try{await new Promise((ok,no)=>{const q=indexedDB.deleteDatabase(name);q.onsuccess=ok;q.onerror=()=>no(q.error);q.onblocked=()=>no(Error('cleanup blocked'))})}catch(e){errors.push(e.message)}
+  let evidence;try{after=await indexedDB.databases();evidence=inventoryEvidence(before,after)}catch(e){errors.push(e.message);evidence={before:before??null,after:after??null,identical:false,noQA96Remaining:false}}
+  inventory.textContent=JSON.stringify({...evidence,errors},null,2);
+  result.textContent=r?.passed===7&&r.failed===0&&evidence.identical&&evidence.noQA96Remaining&&!errors.length?'PASS 7/7':'FAIL';run.disabled=false;
+ }
+};
+</script></html>

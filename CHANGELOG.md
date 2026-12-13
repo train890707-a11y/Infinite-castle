@@ -414,3 +414,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.96 — 隔離 IndexedDB 儲存介面（候選）
 依技術決策326/327/333/334/335/353/374，獨立QA資料庫內以單筆readwrite交易比較交換主備份，交易完成才回報成功。正式存檔及既有QA Store不變。Node只測開啟防護及錯誤傳遞，原生IndexedDB另由瀏覽器專項驗證。
+
+
+## V0.2.97 — 隔離跨文件競態驗證（候選）
+依技術決策353/374，新增獨立QA頁與同源彈出文件，驗證舊快照在另一文件提交後被原子比較交換拒絕；保留既有核心及QA96清單驗收。Node為記憶體流程模擬，原生跨文件待Chrome驗收。不接正式存檔。

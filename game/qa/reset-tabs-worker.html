@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>V0.2.97 isolated transaction worker</title><script type="module">
+import {createResetCheckpointIDB} from '../src/equipment/reset-checkpoint-idb.js?v=02960';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+const channel=new URL(location.href).searchParams.get('channel');
+if(!/^[a-f0-9-]{36}$/.test(channel||''))throw Error('invalid QA channel');
+const bus=new BroadcastChannel('reset-tabs-qa97-'+channel);let adapter,held,release;
+bus.onmessage=async({data:m})=>{if(m?.kind!=='request')return;try{
+ let value;
+ if(m.op==='open'){if(adapter||m.name!=='InfiniteCastleResetCheckpointQA96-'+channel)throw Error('invalid open');adapter=await createResetCheckpointIDB(m.name);value=true;}
+ else if(m.op==='hold'){if(!adapter||held)throw Error('invalid hold');const pair=await adapter.read();const gate=new Promise(r=>release=r);held=submitResetCheckpoint({read:async()=>{await gate;return pair},compareAndSwap:adapter.compareAndSwap},m.request,m.data,m.units).then(value=>({ok:true,value}),e=>({ok:false,error:e.message}));value=true;}
+ else if(m.op==='release'){if(!held)throw Error('no pending request');release();value=await held;held=null;}
+ else if(m.op==='read'){value=await adapter.read();}
+ else if(m.op==='close'){if(held){release();await held;held=null}adapter?.close();adapter=null;value=true;}
+ else throw Error('unknown operation');
+ bus.postMessage({kind:'reply',id:m.id,ok:true,value});
+ }catch(e){bus.postMessage({kind:'reply',id:m.id,ok:false,error:e.message})}};
+bus.postMessage({kind:'ready'});
+</script></html>
