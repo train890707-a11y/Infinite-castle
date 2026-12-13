@@ -1,0 +1,30 @@
+import {dismantleForRebirth,setAutoDismantleForRebirth} from '../src/equipment/rebirth-dismantle.js?v=02830';
+import {emptyAcquisitionStats} from '../src/equipment/acquisition.js?v=02630';
+export function rebirthDismantleChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const item=(id,extra={})=>({id,name:id,quality:"normal",category:"light",level:"1",core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:"QA",acquiredAt:0,locked:false,location:{kind:"bag"},...extra});
+ const a=item('a'),b=item('b'),s=()=>emptyAcquisitionStats(),opts={roundHighestCleared:'20',inBattle:false,confirmed:true,victory:true};
+ const man=(o={},xs=[a],st=s())=>dismantleForRebirth(xs,['a'],'0',st,data,units,{...opts,...o});
+ const auto=(o={},xs=[a],st=s(),selected=['normal'])=>setAutoDismantleForRebirth(xs,'0',st,selected,data,units,{...opts,...o});
+ check('本輪W19手動拒絕',()=>bad(()=>man({roundHighestCleared:'19'})));
+ check('本輪W20手動分解',()=>{const r=man();eq(r.stones,'1');eq(r.stats.dismantled.normal,'1');eq(r.items,[])});
+ check('本輪W19設定拒絕',()=>bad(()=>auto({roundHighestCleared:'19'})));
+ check('本輪W20設定立即掃描',()=>{const r=auto();eq(r.items,[]);eq(r.stats.dismantled.normal,'1')});
+ check('低關重刷不取消解鎖',()=>eq(auto({roundHighestCleared:'50',currentWave:'1'}).stones,'1'));
+ check('超大歷史W',()=>eq(man({roundHighestCleared:'999999999999999999999999999'}).stones,'1'));
+ check('人工確認必要',()=>bad(()=>man({confirmed:false})));
+ check('自動保護鎖定穿戴暫存',()=>{const u=units.find(x=>x.kind==='character').id;const xs=[a,item('locked',{locked:true}),item('worn',{location:{kind:'equipped',unitId:u,slot:'armor'}}),item('overflow',{location:{kind:'overflow'}})];eq(auto({},xs).items.map(x=>x.id),['locked','worn','overflow'])});
+ check('手動可分解暫存',()=>eq(man({},[item('a',{location:{kind:'overflow'}})]).stones,'1'));
+ check('成功與拒絕均不修改輸入',()=>{const xs=[a,b],st=s(),before=JSON.stringify([xs,st]);const r=auto({},xs,st);r.stats.dismantled.normal='8';bad(()=>man({roundHighestCleared:'19'},xs,st));eq(JSON.stringify([xs,st]),before)});
+ check('主遊戲W不能替代本輪H',()=>{bad(()=>man({roundHighestCleared:'19',highestCleared:'2000',unlocked:true}));bad(()=>auto({roundHighestCleared:'0',highestCleared:'2000'}))});
+ check('外部解鎖旗標不可繞過',()=>{bad(()=>man({roundHighestCleared:'19',unlocked:true}));bad(()=>auto({roundHighestCleared:'19',unlocked:true}));eq(man({unlocked:false}).stones,'1')});
+ check('非法本輪H拒絕',()=>{for(const x of [undefined,null,20,'-1','02','2.5']){bad(()=>man({roundHighestCleared:x}));bad(()=>auto({roundHighestCleared:x}))}});
+ check('戰鬥中拒絕',()=>{bad(()=>man({inBattle:true}));bad(()=>auto({inBattle:true}))});
+ check('空選擇不分解',()=>eq(auto({},[a],s(),[]).items,[a]));
+ check('本輪統計連續累計',()=>{const r=auto();const t=auto({},[b],r.stats);eq(t.stats.dismantled.normal,'2')});
+ check('主遊戲統計不受影響',()=>{const main=s(),before=JSON.stringify(main);auto({mainStats:main});eq(JSON.stringify(main),before)});
+ check('共享圖鑑不受分解影響',()=>{const shared=[data.specialTemplates[0].id];const before=JSON.stringify(shared);man({sharedDiscoveries:shared});eq(JSON.stringify(shared),before)});
+ check('重生新輪H0不繼承解鎖',()=>{bad(()=>man({roundHighestCleared:'0'}));bad(()=>auto({roundHighestCleared:'0'}))});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
