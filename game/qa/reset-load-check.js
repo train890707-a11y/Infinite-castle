@@ -1,0 +1,33 @@
+import {loadResetCheckpoint} from '../src/equipment/reset-checkpoint-load.js?v=02980';
+import {createResetCheckpointAdapter} from '../src/equipment/reset-checkpoint-adapter.js?v=02950';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+import {sealResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetLoadChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error('unexpected value')};
+ const bad=async(f,message)=>{try{await f()}catch(e){eq(e.message,message);return}throw Error('expected rejection')};
+ const account={owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:10n**100n,active:null,draft:null};
+ const original=await sealResetCheckpoint(createResetSession(account,[],data,units).exportCheckpoint(),data,units);
+ const act={operationId:'a',expectedSequence:0n,unitId:u,inBattle:false};
+ const load=a=>loadResetCheckpoint(a,data,units);
+ const init=async()=>{const a=createResetCheckpointAdapter();await a.compareAndSwap(await a.read(),{main:original,backup:null});return a};
+ const fixture=(main,backup)=>({read:async()=>({main,backup}),compareAndSwap:async()=>{throw Error('unexpected write')}});
+ const unchanged=async(a,p)=>{const q=await a.read();eq(q.main,p.main);eq(q.backup,p.backup)};
+ await check('空介面唯讀返回空狀態',async()=>{const a=createResetCheckpointAdapter(),p=await a.read();eq((await load(a)).source,'empty');await unchanged(a,p)});
+ await check('有效主檔透過介面讀取',async()=>{const a=await init(),p=await a.read(),r=await load(a);eq(r.source,'main');eq(r.checkpoint.account.gold,account.gold);await unchanged(a,p)});
+ await check('交易後主檔與操作ID精確讀回',async()=>{const a=await init();await submitResetCheckpoint(a,act,data,units);const p=await a.read(),r=await load(a);eq(r.checkpoint.sequence,1n);eq(r.checkpoint.committedIds[0],'a');eq(r.checkpoint.account.gold,account.gold+456n);await unchanged(a,p)});
+ await check('損壞主檔選擇備份但不修復',async()=>{const a=await init();await a.compareAndSwap(await a.read(),{main:'broken',backup:original});const p=await a.read(),r=await load(a);eq(r.source,'backup');eq(r.possibleProgressLoss,true);eq(r.sealed,original);await unchanged(a,p)});
+ await check('缺失主檔選擇備份',async()=>eq((await load(fixture(null,original))).source,'backup'));
+ await check('有效主檔不受損壞備份影響',async()=>eq((await load(fixture(original,'broken'))).source,'main'));
+ await check('雙損壞拒絕且不寫入',async()=>bad(()=>load(fixture('broken','bad')),'no valid checkpoint'));
+ await check('不相容主檔不退回備份',async()=>{const e=JSON.parse(original);e[1]=2;await bad(()=>load(fixture(JSON.stringify(e),original)),'incompatible main checkpoint')});
+ await check('讀取錯誤原樣傳遞',async()=>bad(()=>load({read:async()=>{throw Error('fixture read failure')}}),'fixture read failure'));
+ await check('非法儲存資料形狀拒絕',async()=>{for(const p of [null,{}, {main:original}, {main:1,backup:null}])await bad(()=>load({read:async()=>p}),'invalid stored checkpoint pair')});
+ await check('只讀一次一致主備份且不呼叫寫入',async()=>{let reads=0;const a={read:async()=>{reads++;return {main:'broken',backup:original}},compareAndSwap:async()=>{throw Error('unexpected write')}};eq((await load(a)).source,'backup');eq(reads,1)});
+ await check('回傳快照不污染後續讀取',async()=>{const a=await init(),r=await load(a);r.checkpoint.account.gold=0n;eq((await load(a)).checkpoint.account.gold,account.gold)});
+ await check('讀取與並行提交隔離保留當時快照',async()=>{const a=await init(),p=await a.read();let release;const gate=new Promise(r=>release=r);const pending=load({read:async()=>{await gate;return p}});await submitResetCheckpoint(a,act,data,units);release();eq((await pending).checkpoint.sequence,0n);eq((await load(a)).checkpoint.sequence,1n)});
+ await check('規則在非同步讀取前隔離',async()=>{const d=structuredClone(data),us=structuredClone(units);let release;const gate=new Promise(r=>release=r);const p=loadResetCheckpoint({read:async()=>{await gate;return {main:original,backup:null}}},d,us);for(const k of Object.keys(us))delete us[k];release();eq((await p).source,'main')});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
