@@ -482,3 +482,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.113 — 隔離畫面更新頻率採樣（候選）
 依決策356/357/372/374，戰鬥QA獨立使用requestAnimationFrame時間戳量測瀏覽器回呼頻率，非實際呈現幀數或遊戲繪製FPS；手動開始停止、頁面隱藏時停止，不改戰鬥排程或存檔。
+
+
+## V0.2.114 — 隔離裝備清單分批渲染（候選）
+依決策368/374，使用既有唯讀裝備篩選排序投影及合成2000件裝備，在獨立QA以每批50列分批呈現；更換投影取消舊批次，不接玩家背包或存檔。50僅為QA參數。
