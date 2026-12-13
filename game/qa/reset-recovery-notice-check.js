@@ -1,0 +1,30 @@
+import {loadResetRecoveryNotice} from '../src/equipment/reset-recovery-notice.js?v=021050';
+import {createResetCheckpointAdapter} from '../src/equipment/reset-checkpoint-adapter.js?v=02950';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+import {sealResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetRecoveryNoticeChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const eq=(a,b)=>{if(a!==b)throw Error('unexpected value')};
+ const bad=async(f,message)=>{try{await f()}catch(e){eq(e.message,message);return}throw Error('expected rejection')};
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const account={owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:10n**100n,active:null,draft:null};
+ const session=createResetSession(account,[],data,units),initial=await sealResetCheckpoint(session.exportCheckpoint(),data,units);
+ const act={operationId:'a',expectedSequence:0n,unitId:u,inBattle:false};session.submit(act);
+ const latest=await sealResetCheckpoint(session.exportCheckpoint(),data,units);
+ const load=a=>loadResetRecoveryNotice(a,data,units);
+ const fixture=(main,backup)=>({read:async()=>({main,backup}),compareAndSwap:async()=>{throw Error('unexpected write')}});
+ const verify=r=>{eq(r.source,'backup');eq(r.notice.source,'backup');eq(r.notice.savedAt,null);eq(r.notice.possibleProgressLoss,true);eq(r.notice.message.includes('時間未知'),true);eq(r.notice.message.includes('可能遺失'),true)};
+ await check('空儲存不冒充恢復',async()=>{const r=await load(fixture(null,null));eq(r.source,'empty');eq(r.notice,null)});
+ await check('有效主檔不顯示備份恢復通知',async()=>{const r=await load(fixture(latest,initial));eq(r.source,'main');eq(r.notice,null);eq(r.checkpoint.sequence,1n)});
+ await check('損壞主檔通知來源時間未知及風險',async()=>{const r=await load(fixture('broken',initial));verify(r);eq(r.sealed,initial);eq(r.checkpoint.account.gold,account.gold)});
+ await check('缺失主檔通知有效備份',async()=>{const r=await load(fixture(null,latest));verify(r);eq(r.checkpoint.sequence,1n);eq(r.checkpoint.committedIds.join(','),'a')});
+ await check('有效主檔優先於損壞備份',async()=>{const r=await load(fixture(latest,'broken'));eq(r.source,'main');eq(r.notice,null)});
+ await check('雙損壞不產生假恢復通知',async()=>bad(()=>load(fixture('broken','bad')),'no valid checkpoint'));
+ await check('不相容主檔拒絕退回備份',async()=>{const e=JSON.parse(initial);e[1]=2;await bad(()=>load(fixture(JSON.stringify(e),latest)),'incompatible main checkpoint')});
+ await check('讀取失敗原樣傳遞',async()=>bad(()=>load({read:async()=>{throw Error('fixture read failure')}}),'fixture read failure'));
+ await check('單次唯讀通知不修復主備份',async()=>{const a=createResetCheckpointAdapter();await a.compareAndSwap(await a.read(),{main:initial,backup:null});await a.compareAndSwap(await a.read(),{main:'broken',backup:initial});const p=await a.read();let n=0;verify(await load({read:async()=>{n++;return a.read()},compareAndSwap:async()=>{throw Error('unexpected write')}}));eq(n,1);const q=await a.read();eq(q.main,p.main);eq(q.backup,p.backup)});
+ await check('通知快照修改不污染下次載入',async()=>{const a=fixture('broken',latest),r=await load(a);r.notice.savedAt=123;r.notice.possibleProgressLoss=false;r.checkpoint.account.gold=0n;const q=await load(a);verify(q);eq(q.checkpoint.account.gold,account.gold+456n)});
+ await check('並行提交不改變已捕捉通知及資料',async()=>{const a=createResetCheckpointAdapter();await a.compareAndSwap(await a.read(),{main:initial,backup:null});let release;const gate=new Promise(r=>release=r),p=await a.read();const pending=load({read:async()=>{await gate;return {main:null,backup:p.main}}});try{await submitResetCheckpoint(a,act,data,units)}finally{release()}const r=await pending;verify(r);eq(r.checkpoint.sequence,0n);eq((await load(a)).checkpoint.sequence,1n);eq((await load(a)).notice,null)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
