@@ -1,0 +1,38 @@
+import {sealResetCheckpoint,openResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {encodeResetCheckpoint} from '../src/equipment/reset-checkpoint-codec.js?v=02900';
+import {createResetSession,restoreResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetIntegrityChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=async(f,message)=>{try{await f()}catch(e){if(message)eq(e.message,message);return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null,tree:{rank:2}});
+ const create=(a=account(),items=[])=>createResetSession(a,items,data,units);
+ const act=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ const once=()=>{const s=create();s.submit(act());return s.exportCheckpoint()};
+ const base=()=>create().exportCheckpoint(),seal=c=>sealResetCheckpoint(c,data,units),open=t=>openResetCheckpoint(t,data,units);
+ const change=async f=>{const e=JSON.parse(await seal(base()));f(e);return JSON.stringify(e)};
+ const hash=async p=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(p))),b=>b.toString(16).padStart(2,'0')).join('');
+ const forged=async p=>JSON.stringify(['reset-checkpoint-sha256',1,p,await hash(p)]);
+ await check('初始檢查點完整性往返',async()=>{const c=await open(await seal(base()));eq(c.sequence,0n);eq(c.account.gold,9n)});
+ await check('已提交檢查點完整性往返',async()=>{const c=await open(await seal(once()));eq(c.account.gold,465n);eq(c.committedIds[0],'a');eq(c.account.spent[u],0n)});
+ await check('SHA256標準已知向量',async()=>eq(await hash('abc'),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
+ await check('摘要涵蓋原始UTF8編碼全文',async()=>{const c=base();c.account.tree={name:'魔法🌟'};const e=JSON.parse(await seal(c));eq(e[2],encodeResetCheckpoint(c,data,units));eq(e[3],await hash(e[2]));eq((await open(JSON.stringify(e))).account.tree.name,'魔法🌟')});
+ await check('同一快照封裝穩定',async()=>{const c=once();eq(await seal(c),await seal(c))});
+ await check('合法但被修改的金幣拒絕',async()=>{const t=await change(e=>{const c=base();c.account.gold=10n;e[2]=encodeResetCheckpoint(c,data,units)});await bad(()=>open(t),'checkpoint integrity mismatch')});
+ await check('摘要單字元損壞拒絕',async()=>{const t=await change(e=>e[3]=(e[3][0]==='0'?'1':'0')+e[3].slice(1));await bad(()=>open(t),'checkpoint integrity mismatch')});
+ await check('內部文字空白異動拒絕',async()=>{const t=await change(e=>e[2]+=' ');await bad(()=>open(t),'checkpoint integrity mismatch')});
+ await check('錯誤摘要格式拒絕',async()=>{for(const x of ['','a'.repeat(63),'A'.repeat(64),'g'.repeat(64),null]){const t=await change(e=>e[3]=x);await bad(()=>open(t),'invalid integrity envelope')}});
+ await check('外層格式版本及長度拒絕',async()=>{for(const f of [e=>e[0]='other',e=>e[1]=2,e=>e.push(0),e=>e.pop(),e=>e[2]=null]){const t=await change(f);await bad(()=>open(t),'invalid integrity envelope')}});
+ await check('非文字與非JSON拒絕',async()=>{for(const t of [null,{},'','{','null'])await bad(()=>open(t))});
+ await check('先校驗摘要才解析內文',async()=>{const t=await change(e=>e[2]='{');await bad(()=>open(t),'checkpoint integrity mismatch')});
+ await check('摘要正確仍須通過編解碼驗證',async()=>{const t=await forged('null');await bad(()=>open(t),'unsupported checkpoint format')});
+ await check('摘要正確仍拒絕非法投入',async()=>{const p=JSON.parse(encodeResetCheckpoint(base(),data,units));const a=p[2][1].find(x=>x[0]==='account')[1];a[1]=a[1].filter(x=>x[0]!=='spent');const t=await forged(JSON.stringify(p));await bad(()=>open(t),'invalid checkpoint account')});
+ await check('非法來源不得封裝',async()=>{const c=base();delete c.account.spent[u];await bad(()=>seal(c))});
+ await check('大數精確及負零往返',async()=>{const a=account();a.gold=10n**100n+3n;a.tree.z=-0;const c=await open(await seal(create(a).exportCheckpoint()));eq(c.account.gold,a.gold);eq(Object.is(c.account.tree.z,-0),true)});
+ await check('還原後拒重與合法續提交',async()=>{const c=await open(await seal(once()));const s=restoreResetSession(c,data,units);await bad(()=>s.submit(act({unitId:v,expectedSequence:1n})));eq(s.submit(act({operationId:'b',unitId:v,expectedSequence:1n})).account.gold,624n)});
+ await check('非同步封裝不混用呼叫或來源',async()=>{const a=base(),b=once();const pa=seal(a),pb=seal(b);a.account.gold=0n;const [x,y]=await Promise.all([pa,pb]);eq((await open(x)).account.gold,9n);eq((await open(y)).account.gold,465n)});
+ await check('重新計算摘要不是身分驗證',async()=>{const c=base();c.account.gold=99n;const t=await forged(encodeResetCheckpoint(c,data,units));eq((await open(t)).account.gold,99n)});
+ await check('舊有效封裝不是回滾防護',async()=>{const old=await seal(base()),latest=await seal(once());eq((await open(latest)).sequence,1n);eq((await open(old)).sequence,0n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
