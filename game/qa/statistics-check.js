@@ -1,0 +1,26 @@
+import {equipmentStatistics} from '../src/equipment/statistics.js?v=02720';
+import {emptyAcquisitionStats,acquireVictoryRewards} from '../src/equipment/acquisition.js?v=02630';
+import {createEquipmentItem} from '../src/equipment/item.js?v=02590';
+export function statisticsChecks(data,units){const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};const s=()=>emptyAcquisitionStats();const run=x=>equipmentStatistics(x,data,units);const id=data.specialTemplates[0].id;
+check('初始取得總數',()=>eq(run(s()).acquired.total,'0'));
+check('初始六品質',()=>eq(Object.keys(run(s()).acquired.quality).length,6));
+check('初始分解總數',()=>eq(run(s()).dismantled.total,'0'));
+check('初始特殊取得',()=>eq(run(s()).specialAcquired,'0'));
+check('初始最高等級',()=>eq(run(s()).highestLevel,'0'));
+check('品質加總',()=>eq(run({...s(),quality:{normal:'2',fine:'3'}}).acquired.total,'5'));
+check('品質缺項補零',()=>eq(run({...s(),quality:{normal:'2'}}).acquired.quality.mythic,'0'));
+check('來源原樣',()=>eq(run({...s(),source:{QA:'5'}}).acquired.source.QA,'5'));
+check('特殊累計',()=>eq(run({...s(),special:{[id]:'4'},discovered:[id]}).specialAcquired,'4'));
+check('分解按品質',()=>eq(run({...s(),dismantled:{normal:'5',rare:'2'}}).dismantled.quality.rare,'2'));
+check('分解加總',()=>eq(run({...s(),dismantled:{normal:'5',rare:'2'}}).dismantled.total,'7'));
+check('歷史最高保持',()=>eq(run({...s(),highestLevel:'999999999999999999999'}).highestLevel,'999999999999999999999'));
+check('超大取得加總',()=>eq(run({...s(),quality:{normal:'999999999999999999999',fine:'1'}}).acquired.total,'1000000000000000000000'));
+check('特殊來源鍵安全',()=>{const x=run({...s(),source:JSON.parse('{"__proto__":"3"}')});eq(x.acquired.source['__proto__'],'3');eq(Object.getPrototypeOf(x.acquired.source),Object.prototype)});
+check('未知品質拒絕',()=>bad(()=>run({...s(),quality:{bad:'1'}})));
+check('非法數值拒絕',()=>{for(const v of ['-1','01','1.5',1])bad(()=>run({...s(),quality:{normal:v}}))});
+check('未知特殊拒絕',()=>bad(()=>run({...s(),special:{bad:'1'}})));
+check('重複發現拒絕',()=>bad(()=>run({...s(),discovered:[id,id]})));
+check('無未定交易統計',()=>{const r=run(s());for(const k of ['strengthen','reroll','craft','reward','history'])eq(Object.hasOwn(r,k),false)});
+check('不修改原始統計',()=>{const x={...s(),source:{QA:'1'}};const before=JSON.stringify(x);run(x).acquired.source.QA='8';eq(JSON.stringify(x),before)});
+check('實際取得及自動分解統計',()=>{const a=createEquipmentItem(data,units,{id:'stat',quality:'normal',source:'QA',acquiredAt:0,draws:[.3,0,.5]});const r=acquireVictoryRewards([],[a],'0',s(),['normal'],data,units,{victory:true,inBattle:false,unlocked:true});const x=run(r.stats);eq(x.acquired.total,'1');eq(x.dismantled.total,'1');eq(x.highestLevel,'1');eq(r.items.length,0)});
+const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};}

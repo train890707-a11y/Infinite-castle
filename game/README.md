@@ -245,3 +245,6 @@ W1、B006 一隻、MP0、金幣0、空隊。15980ms MP47.94；16000ms x≈60 生
 
 - 以提交時資料重新驗證，回傳完整裝備與清理後引用；容量失敗整次拒絕，不修改輸入。
 - 不接入武器映射、正式 UI、跨據點預設持久化或存檔。
+
+## V0.2.72
+Read-only acquisition and recorded dismantling statistics, exact decimal totals, six quality counts, source counts, special acquisition total and historical highest level. No new transaction counters, rewards, UI or save integration.
