@@ -1,0 +1,37 @@
+import {createResetCheckpointStore} from '../src/equipment/reset-checkpoint-store.js?v=02920';
+import {sealResetCheckpoint,openResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetStoreChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};
+ const bad=async f=>{try{await f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null,tree:{rank:2}});
+ const make=(id,location={kind:'bag'})=>({id,name:id,quality:'normal',category:'light',level:'22',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:true,location});
+ const worn=()=>make('w',{kind:'equipped',unitId:u,slot:'armor'});
+ const seal=(a=account(),items=[])=>sealResetCheckpoint(createResetSession(a,items,data,units).exportCheckpoint(),data,units);
+ const create=async(a,items)=>createResetCheckpointStore(await seal(a,items),data,units);
+ const act=(o={})=>({operationId:'a',expectedSequence:0n,unitId:u,inBattle:false,...o});
+ const next=(o={})=>act({operationId:'b',expectedSequence:1n,unitId:v,...o});
+ await check('初始封裝與序號',async()=>{const s=await create();eq(s.read().checkpoint.sequence,0n);eq((await openResetCheckpoint(s.read().sealed,data,units)).account.gold,9n)});
+ await check('成功提交完整封裝',async()=>{const s=await create(account(),[worn()]);const r=await s.submit(act());const c=await openResetCheckpoint(r.sealed,data,units);eq(c.account.gold,465n);eq(c.account.levels[u],1n);eq(c.account.spent[u],0n);eq(c.items[0].location.kind,'bag');eq(c.items[0].locked,true);eq(c.sequence,1n);eq(s.read().sealed,r.sealed)});
+ await check('同序號並行僅一成功',async()=>{const s=await create();const r=await Promise.allSettled([s.submit(act()),s.submit(act({operationId:'b',unitId:v}))]);eq(r[0].status,'fulfilled');eq(r[1].status,'rejected');eq(s.read().checkpoint.account.gold,465n)});
+ await check('已提交ID拒重',async()=>{const s=await create();await s.submit(act());await bad(()=>s.submit(next({operationId:'a'})));eq(s.read().checkpoint.sequence,1n)});
+ await check('連續合法序號依序提交',async()=>{const s=await create();const r=await Promise.all([s.submit(act()),s.submit(next())]);eq(r[1].sequence,2n);eq(s.read().checkpoint.account.gold,624n)});
+ await check('超前序號不更新',async()=>{const s=await create();const t=s.read().sealed;await bad(()=>s.submit(next()));eq(s.read().sealed,t)});
+ await check('失敗不阻塞後續同ID重試',async()=>{const s=await create();const r=await Promise.allSettled([s.submit(act({inBattle:true})),s.submit(act())]);eq(r[0].status,'rejected');eq(r[1].status,'fulfilled');eq(s.read().checkpoint.sequence,1n)});
+ await check('舊序號不同ID仍拒絕',async()=>{const s=await create();await s.submit(act());await bad(()=>s.submit(act({operationId:'b',unitId:v})));eq(s.read().checkpoint.sequence,1n)});
+ await check('已重置單位不得再退款',async()=>{const s=await create();await s.submit(act());await bad(()=>s.submit(next({unitId:u})));eq(s.read().checkpoint.account.gold,465n)});
+ await check('請求排隊時捕捉原始值',async()=>{const s=await create();const a=act(),p=s.submit(a);a.unitId=v;a.operationId='x';eq((await p).operationId,'a');eq(s.read().checkpoint.account.levels[u],1n)});
+ await check('讀取快照隔離',async()=>{const s=await create();const r=s.read();r.checkpoint.account.gold=0n;r.checkpoint.committedIds.push('x');eq(s.read().checkpoint.account.gold,9n);eq(s.read().checkpoint.committedIds.length,0)});
+ await check('提交結果隔離',async()=>{const s=await create();const r=await s.submit(act());r.account.gold=0n;r.account.tree.rank=99;eq(s.read().checkpoint.account.gold,465n);eq(s.read().checkpoint.account.tree.rank,2)});
+ await check('封裝完成前不公開部分更新',async()=>{const s=await create();const t=s.read().sealed,p=s.submit(act());eq(s.read().sealed,t);eq(s.read().checkpoint.sequence,0n);await p;eq(s.read().checkpoint.sequence,1n)});
+ await check('容量不足不發布部分更新',async()=>{const s=await create(account(),[...Array.from({length:2000},(_,i)=>make('b'+i)),worn()]);const t=s.read().sealed;await bad(()=>s.submit(act()));eq(s.read().sealed,t);eq(s.read().checkpoint.account.spent[u],571n)});
+ await check('損壞初始封裝拒絕',async()=>{const t=JSON.parse(await seal());t[2]+=' ';await bad(()=>createResetCheckpointStore(JSON.stringify(t),data,units))});
+ await check('獨立authority互不影響',async()=>{const a=await create(),b=await create({...account(),gold:1000n});await a.submit(act());eq(b.read().checkpoint.account.gold,1000n);eq((await b.submit(act())).account.gold,1456n)});
+ await check('可信最新封裝續接拒重',async()=>{const s=await create();await s.submit(act());const t=await createResetCheckpointStore(s.read().sealed,data,units);await bad(()=>t.submit(next({operationId:'a'})));eq((await t.submit(next())).account.gold,624n)});
+ await check('大數封裝精確',async()=>{const a=account();a.gold=10n**100n;a.spent[u]=10n**90n+3n;const s=await create(a);await s.submit(act());eq((await openResetCheckpoint(s.read().sealed,data,units)).account.gold,a.gold+a.spent[u]*4n/5n)});
+ await check('不可複製請求不阻塞',async()=>{const s=await create();await bad(()=>s.submit({f:()=>0}));eq((await s.submit(act())).sequence,1n)});
+ await check('舊有效封裝建立新authority不等於防回滾',async()=>{const s=await create(),old=s.read().sealed;await s.submit(act());const t=await createResetCheckpointStore(old,data,units);eq(t.read().checkpoint.sequence,0n);eq(s.read().checkpoint.sequence,1n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}

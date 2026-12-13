@@ -320,3 +320,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.91 — 重置交易檢查點SHA-256完整性校驗（候選）
 依技術決策343，獨立版本化封裝以Web Crypto SHA-256校驗既有JSON的UTF-8全文，摘要驗證後才解碼及驗證帳號與裝備。非身分驗證、防回滾或正式存檔；不接持久化、跨分頁或跨重啟。Schema30、W50不變。
+
+
+## V0.2.92 — 重置檢查點單一記憶體提交序列（候選）
+依技術決策219/220/340/343/353/370，單一記憶體authority序列化請求，依最新序號驗證，完整封裝成功才發布，失敗不中斷後續請求。非跨分頁、正式持久化或防回滾；Schema30、W50不變。
