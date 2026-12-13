@@ -1,0 +1,33 @@
+import {dismantleForAccount,setAutoDismantleForAccount,acquireVictoryForAccount} from '../src/equipment/account-dismantle.js?v=02790';
+import {emptyAcquisitionStats} from '../src/equipment/acquisition.js?v=02630';
+export function accountDismantleChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const item=(id,extra={})=>({id,name:id,quality:'normal',category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind:'bag'},...extra});
+ const a=item('a'),b=item('b'),s=()=>emptyAcquisitionStats(),opts={highestCleared:'20',inBattle:false,confirmed:true,victory:true};
+ const man=(o={},xs=[a],st=s())=>dismantleForAccount(xs,['a'],'0',st,data,units,{...opts,...o});
+ const auto=(o={},xs=[a],st=s(),selected=['normal'])=>setAutoDismantleForAccount(xs,'0',st,selected,data,units,{...opts,...o});
+ const acquire=(o={},xs=[],incoming=[a],st=s(),selected=['normal'])=>acquireVictoryForAccount(xs,incoming,'0',st,selected,data,units,{...opts,...o});
+ check('帳號W19手動拒絕',()=>bad(()=>man({highestCleared:'19'})));
+ check('帳號W20手動分解',()=>{const r=man();eq(r.stones,'1');eq(r.stats.dismantled.normal,'1');eq(r.items,[])});
+ check('帳號W19設定拒絕',()=>bad(()=>auto({highestCleared:'19'})));
+ check('帳號W20設定立即掃描',()=>{const r=auto();eq(r.items,[]);eq(r.stats.dismantled.normal,'1')});
+ check('帳號W19新取得不自動分解',()=>{const r=acquire({highestCleared:'19'});eq(r.items,[a]);eq(r.stones,'0');eq(r.stats.dismantled,{});eq(r.stats.quality.normal,'1')});
+ check('帳號W20新取得自動分解',()=>{const r=acquire();eq(r.items,[]);eq(r.stones,'1');eq(r.stats.quality.normal,'1');eq(r.stats.dismantled.normal,'1')});
+ check('初始仍可取得',()=>eq(acquire({highestCleared:'0'}).items,[a]));
+ check('不信任外部解鎖旗標',()=>{bad(()=>man({highestCleared:'19',unlocked:true}));bad(()=>auto({highestCleared:'19',unlocked:true}));eq(acquire({highestCleared:'19',unlocked:true}).items,[a]);eq(man({unlocked:false}).stones,'1')});
+ check('低關重刷不取消解鎖',()=>eq(auto({highestCleared:'50',currentWave:'1'}).stones,'1'));
+ check('超大歷史W',()=>eq(man({highestCleared:'999999999999999999999999999'}).stones,'1'));
+ check('非法歷史W拒絕',()=>{for(const x of [undefined,null,20,'-1','02','2.5']){bad(()=>man({highestCleared:x}));bad(()=>auto({highestCleared:x}));bad(()=>acquire({highestCleared:x}))}});
+ check('戰鬥中拒絕',()=>{bad(()=>man({inBattle:true}));bad(()=>auto({inBattle:true}));bad(()=>acquire({inBattle:true}))});
+ check('人工確認必要',()=>bad(()=>man({confirmed:false})));
+ check('未勝利不取得',()=>bad(()=>acquire({victory:false})));
+ check('自動保護鎖定穿戴暫存',()=>{const u=units.find(x=>x.kind==='character').id;const xs=[a,item('locked',{locked:true}),item('worn',{location:{kind:'equipped',unitId:u,slot:'armor'}}),item('overflow',{location:{kind:'overflow'}})];eq(auto({},xs).items.map(x=>x.id),['locked','worn','overflow'])});
+ check('手動可分解暫存',()=>eq(man({},[item('a',{location:{kind:'overflow'}})]).stones,'1'));
+ check('空選擇不分解',()=>{eq(auto({},[a],s(),[]).items,[a]);eq(acquire({},[],[a],s(),[]).items,[a])});
+ check('未解鎖滿包新取得溢出',()=>{const full=Array.from({length:2000},(_,i)=>item('full'+i));const r=acquire({highestCleared:'19'},full);eq(r.blocksNewBattle,true);eq(r.receipt.overflow,['a'])});
+ check('解鎖滿包先自動分解',()=>{const full=Array.from({length:2000},(_,i)=>item('full'+i));const r=acquire({},full);eq(r.blocksNewBattle,false);eq(r.receipt.dismantled,['a']);eq(r.items.length,2000)});
+ check('設定與新取得統計連續',()=>{const r=auto();const t=acquire({},r.items,[b],r.stats,r.selected);eq(t.stats.dismantled.normal,'2');eq(t.stats.quality.normal,'1')});
+ check('成功與拒絕均不修改輸入',()=>{const xs=[a,b],st=s(),before=JSON.stringify([xs,st]);const r=auto({},xs,st);r.stats.dismantled.normal='8';bad(()=>man({highestCleared:'19'},xs,st));eq(JSON.stringify([xs,st]),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
