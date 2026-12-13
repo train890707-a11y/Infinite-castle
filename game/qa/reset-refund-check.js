@@ -1,0 +1,36 @@
+import {previewResetRefund} from '../src/equipment/reset-refund.js?v=02860';
+import {numbers} from '../src/utils/numbers.js';
+import {upgrades} from '../src/core/upgrades.js';
+import {createController} from '../src/core/controller.js';
+import {codec} from '../src/core/storage.js';
+export function resetRefundChecks(data,config){
+ const units=config.units,results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const u='CHR001',v='FAC01',up=upgrades(numbers());
+ const account=(id=u,level=30n,spent=571n)=>({owned:[id],levels:{[id]:level},spent:{[id]:spent},gold:9n,active:null});
+ const run=(a=account(),items=[],id=u,active=false)=>previewResetRefund(items,id,a,data,units,active);
+ const make=(id,level='22',location={kind:'bag'},locked=false)=>({id,name:id,quality:'normal',category:'light',level,core:{kind:data.pools[data.categories.find(c=>c.id==='light').slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location});
+ const slot=data.categories.find(c=>c.id==='light').slot;
+ const worn=make('w','22',{kind:'equipped',unitId:u,slot},true);
+ check('實際投入571返還456',()=>{const r=run();eq(r.refund,'456');eq(r.actualSpent,'571');eq(r.targetLevel,'1');eq(r.currentLevel,'30')});
+ check('向下取整',()=>eq(run(account(u,2n,207n)).refund,'165'));
+ check('大數精確返還',()=>{const n=10n**100n+7n;eq(run(account(u,2n,n)).refund,String(n*4n/5n))});
+ check('設施獨立投入',()=>eq(run(account(v,3n,199n),[],v).refund,'159'));
+ check('只用指定單位帳本',()=>{const a=account();a.spent[v]=99999n;a.gold=88888n;eq(run(a).refund,'456')});
+ check('不同帳號快照不混用',()=>{const a=account(),b=account(u,2n,101n);eq(run(a).refund,'456');eq(run(b).refund,'80')});
+ check('無歷史投入不得反推',()=>{const a=account();delete a.spent[u];bad(()=>run(a));bad(()=>run({...a,spent:null}))});
+ check('非法投入拒絕',()=>{for(const n of [0n,-1n,571,'571',null,undefined])bad(()=>run(account(u,30n,n===undefined?0n:n)))});
+ check('Lv1無重置交易預覽',()=>bad(()=>run(account(u,1n,0n))));
+ check('非法等級拒絕',()=>{for(const n of [0n,-1n,30,'30',null])bad(()=>run(account(u,n)))});
+ check('未取得單位即使有欄位也拒絕',()=>bad(()=>run({...account(),owned:[]})));
+ check('未知與據點拒絕',()=>{for(const id of ['bad','base'])bad(()=>run(account(id),[],id))});
+ check('戰鬥與缺少戰鬥狀態拒絕',()=>{bad(()=>run(account(),[],u,true));bad(()=>run({...account(),active:{id:'battle'}}));bad(()=>previewResetRefund([],u,account(),data,units));const a=account();delete a.active;bad(()=>run(a))});
+ check('裝備卸除與退款同一預覽',()=>{const r=run(account(),[worn]);eq(r.removed[0],'w');eq(r.items[0].location.kind,'bag');eq(r.items[0].locked,true);eq(r.refund,'456')});
+ check('背包不足整次拒絕',()=>{const xs=[...Array.from({length:2000},(_,i)=>make('b'+i)),worn];bad(()=>run(account(),xs));eq(xs[2000].location.kind,'equipped')});
+ check('Lv21保留',()=>{const r=run(account(),[{...worn,level:'21'}]);eq(r.removed.length,0);eq(r.items[0].location.kind,'equipped')});
+ check('成功預覽不改帳本與裝備',()=>{const a=account(),xs=[worn],r=run(a,xs);r.items[0].location.kind='overflow';eq(a.gold,9n);eq(a.spent[u],571n);eq(a.levels[u],30n);eq(xs[0].location.kind,'equipped')});
+ check('實際單級扣款與存檔編解碼',()=>{const g=createController(config,up);g.dispatch({type:'settle',gold:10000n,wave:1n,win:true});g.dispatch({type:'open',page:'characters'});eq(g.dispatch({type:'upgrade',id:u,count:1}),true);const c=codec(config,up),a=c.decode(c.encode(g.snapshot()));eq(a.spent[u],100n);eq(run(a).refund,'80');eq(g.snapshot().gold,9900n)});
+ check('實際十級逐級累計',()=>{const a=account(u,1n,0n);const b=up.buy(a.levels,a.spent,100000n,u,10);eq(run({...a,...b}).refund,String((100000n-b.gold)*80n/100n))});
+ check('現價不參與退款',()=>eq(run(account(u,30n,999n)).refund,'799'));
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
