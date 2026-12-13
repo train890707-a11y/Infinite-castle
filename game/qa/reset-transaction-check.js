@@ -1,0 +1,33 @@
+import {resetUnitTransaction} from '../src/equipment/reset-transaction.js?v=02870';
+import {numbers} from '../src/utils/numbers.js';
+import {upgrades} from '../src/core/upgrades.js';
+import {createController} from '../src/core/controller.js';
+import {codec} from '../src/core/storage.js';
+export function resetTransactionChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01',up=upgrades(numbers());
+ const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${String(a)} != ${String(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const account=()=>({owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:9n,active:null,draft:null,tree:{rank:2},placement:{2:u}});
+ const run=(a=account(),items=[],id=u,battle=false)=>resetUnitTransaction(items,id,a,data,units,battle);
+ const make=(id,level='22',location={kind:'bag'},locked=false,category='light')=>({id,name:id,quality:'normal',category,level,core:{kind:data.pools[data.categories.find(c=>c.id===category).slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location});
+ const worn=make('w','22',{kind:'equipped',unitId:u,slot:'armor'},true);
+ check('原子重置等級投入與金幣',()=>{const r=run();eq(r.account.levels[u],1n);eq(r.account.spent[u],0n);eq(r.account.gold,465n);eq(r.refund,'456')});
+ check('設施重置及卸除模組',()=>{const x=make('f','22',{kind:'equipped',unitId:v,slot:'module'},true,'facilityModule');const r=run(account(),[x],v);eq(r.account.levels[v],1n);eq(r.account.gold,168n);eq(r.items[0].location.kind,'bag');eq(r.account.levels[u],30n)});
+ check('保留其他單位及配置技能樹',()=>{const r=run();eq(r.account.levels[v],30n);eq(r.account.spent[v],199n);eq(r.account.tree.rank,2);eq(r.account.placement[2],u);eq(r.account.owned.length,2)});
+ check('Lv22卸除且保留鎖定',()=>{const r=run(account(),[worn]);eq(r.items[0].location.kind,'bag');eq(r.items[0].locked,true);eq(r.removed[0],'w')});
+ check('Lv21保留',()=>eq(run(account(),[{...worn,level:'21'}]).items[0].location.kind,'equipped'));
+ check('其他單位裝備不變',()=>{const x=make('f','22',{kind:'equipped',unitId:v,slot:'module'},false,'facilityModule');eq(run(account(),[x]).items[0].location.kind,'equipped')});
+ check('精確容量2000成功',()=>eq(run(account(),[...Array.from({length:1999},(_,i)=>make('b'+i)),worn]).counts.bag,2000));
+ check('容量不足全部拒絕原資料不變',()=>{const a=account(),xs=[...Array.from({length:2000},(_,i)=>make('b'+i)),worn];bad(()=>run(a,xs));eq(a.gold,9n);eq(a.levels[u],30n);eq(a.spent[u],571n);eq(xs[2000].location.kind,'equipped')});
+ check('成功結果與原資料深度隔離',()=>{const a=account(),r=run(a,[worn]);r.account.tree.rank=8;r.items[0].core.ratio=0.9;eq(a.tree.rank,2);eq(a.gold,9n);eq(worn.core.ratio,1);eq(worn.location.kind,'equipped')});
+ check('重複使用最新結果不會二次退款',()=>{const r=run();bad(()=>run(r.account,r.items));eq(r.account.gold,465n)});
+ check('獨立帳號不混用',()=>{const a=account(),b=account();b.gold=1000n;eq(run(a).account.gold,465n);eq(b.gold,1000n)});
+ check('大數金幣及退款精確',()=>{const a=account();a.gold=10n**100n;a.spent[u]=10n**90n+3n;eq(run(a).account.gold,a.gold+a.spent[u]*4n/5n)});
+ check('非法金幣拒絕',()=>{for(const gold of [-1n,1,'1',null])bad(()=>run({...account(),gold}))});
+ check('缺失投入拒絕',()=>{const a=account();delete a.spent[u];bad(()=>run(a))});
+ check('戰鬥及未明戰鬥狀態拒絕',()=>{bad(()=>run(account(),[],u,true));bad(()=>run({...account(),active:{id:'b'}}));bad(()=>resetUnitTransaction([],u,account(),data,units))});
+ check('部署草稿未結束拒絕',()=>bad(()=>run({...account(),draft:{}})));
+ check('未取得與據點拒絕',()=>{bad(()=>run({...account(),owned:[]}));bad(()=>run(account(),[],'base'))});
+ check('實際升級扣款與codec重置往返',()=>{const g=createController(config,up);g.dispatch({type:'settle',gold:10000n,wave:1n,win:true});g.dispatch({type:'open',page:'characters'});eq(g.dispatch({type:'upgrade',id:u,count:10}),true);const c=codec(config,up),a=c.decode(c.encode(g.snapshot()));const r=run(a);const b=c.decode(c.encode(r.account));eq(b.levels[u],1n);eq(b.spent[u],0n);eq(b.gold,a.gold+a.spent[u]*4n/5n);eq(g.snapshot().levels[u],11n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
