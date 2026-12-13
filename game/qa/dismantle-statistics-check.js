@@ -1,0 +1,35 @@
+import {dismantleWithStatistics,setAutoDismantleWithStatistics} from '../src/equipment/dismantle-statistics.js?v=02760';
+import {emptyAcquisitionStats,acquireVictoryRewards} from '../src/equipment/acquisition.js?v=02630';
+import {equipmentStatistics} from '../src/equipment/statistics.js?v=02720';
+export function dismantleStatisticsChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const u=units.find(x=>x.kind==='character').id;const item=(id,quality='normal',extra={})=>({id,name:id,quality,category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:data.pools.armor.extra.slice(0,data.qualities.find(q=>q.id===quality).extraCount).map(kind=>({kind,ratio:1})),templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind:'bag'},...extra});
+ const a=item('a'),b=item('b','fine'),c=item('c','fine');const s=()=>emptyAcquisitionStats();const opts={unlocked:true,inBattle:false,confirmed:true};
+ const manual=(items=[a,b,c],ids=['a','b'],stats=s(),balance='0',o=opts)=>dismantleWithStatistics(items,ids,balance,stats,data,units,o);
+ const auto=(items=[a,b,c],selected=['fine'],stats=s(),balance='0',o=opts)=>setAutoDismantleWithStatistics(items,balance,stats,selected,data,units,o);
+ check('手動品質統計及石數',()=>{const r=manual();eq(r.stats.dismantled,{normal:'1',fine:'1'});eq(r.stones,'4');eq(r.items.map(x=>x.id),['c'])});
+ check('六品質分解',()=>{for(const q of data.qualities){const r=manual([item('x',q.id)],['x']);eq(r.stats.dismantled,{[q.id]:'1'})}});
+ check('同品質累計',()=>eq(manual([b,c],['b','c']).stats.dismantled,{fine:'2'}));
+ check('既有紀錄累加',()=>eq(manual(undefined,undefined,{...s(),dismantled:{normal:'8',rare:'7'}}).stats.dismantled,{normal:'9',rare:'7',fine:'1'}));
+ check('大數精確加總',()=>eq(manual([a],['a'],{...s(),dismantled:{normal:'999999999999999999999'}},'999999999999999999999').stats.dismantled.normal,'1000000000000000000000'));
+ check('手動暫存可分解',()=>eq(manual([{...a,location:{kind:'overflow'}}],['a']).stats.dismantled.normal,'1'));
+ check('鎖定拒絕',()=>bad(()=>manual([{...a,locked:true}],['a'])));
+ check('穿戴拒絕',()=>bad(()=>manual([{...a,location:{kind:'equipped',unitId:u,slot:'armor'}}],['a'])));
+ check('確認必要',()=>bad(()=>manual(undefined,undefined,undefined,undefined,{...opts,confirmed:false})));
+ check('戰鬥拒絕',()=>bad(()=>auto(undefined,undefined,undefined,undefined,{...opts,inBattle:true})));
+ check('未解鎖拒絕',()=>bad(()=>manual(undefined,undefined,undefined,undefined,{...opts,unlocked:false})));
+ check('缺失與重複選取拒絕',()=>{bad(()=>manual([a],['missing']));bad(()=>manual([a],['a','a']))});
+ check('自動品質統計',()=>{const r=auto();eq(r.stats.dismantled,{fine:'2'});eq(r.stones,'6');eq(r.items.map(x=>x.id),['a'])});
+ check('自動保護鎖定穿戴暫存',()=>{const r=auto([b,{...c,locked:true},item('d','fine',{location:{kind:'equipped',unitId:u,slot:'armor'}}),item('e','fine',{location:{kind:'overflow'}})]);eq(r.stats.dismantled,{fine:'1'});eq(r.items.map(x=>x.id),['c','d','e'])});
+ check('空設定不增加計數',()=>eq(auto(undefined,[]).stats,s()));
+ check('無符合項目不增加計數',()=>eq(auto(undefined,['mythic']).stats,s()));
+ check('無重複計數',()=>{const r=auto();eq(auto(r.items,r.selected,r.stats,r.stones).stats,r.stats)});
+ check('特殊登錄保留',()=>{const t=data.specialTemplates[0],cat=data.categories.find(x=>x.id===t.category);const x={...item('special',t.quality),category:t.category,name:t.name,templateId:t.id,intrinsicText:t.intrinsicText,core:{kind:t.core,ratio:1},extras:data.pools[cat.slot].extra.slice(0,3).map(kind=>({kind,ratio:1}))};const st={...s(),discovered:[t.id],special:{[t.id]:'1'}};const r=auto([x],[t.quality],st);eq(r.stats.discovered,st.discovered);eq(r.stats.special,st.special);eq(r.stats.dismantled[t.quality],'1')});
+ check('不變更取得及最高等級',()=>{const st={...s(),quality:{fine:'3'},source:{QA:'3'},highestLevel:'50'};const r=auto(undefined,undefined,st);eq(r.stats.quality,st.quality);eq(r.stats.source,st.source);eq(r.stats.highestLevel,'50')});
+ check('非法統計拒絕',()=>{bad(()=>manual(undefined,undefined,{...s(),dismantled:{fine:'-1'}}));bad(()=>auto(undefined,undefined,{...s(),dismantled:{bad:'1'}}))});
+ check('原子拒絕不修改原資料',()=>{const xs=[a,b],st=s(),before=JSON.stringify([xs,st]);bad(()=>manual(xs,['a','missing'],st));eq(JSON.stringify([xs,st]),before)});
+ check('成功結果獨立',()=>{const xs=[a,b,c],st=s(),before=JSON.stringify([xs,st]);const r=manual(xs,undefined,st);r.items[0].name='changed';r.stats.dismantled.normal='8';eq(JSON.stringify([xs,st]),before)});
+ check('取得後分解統計整合',()=>{const first=acquireVictoryRewards([],[a,b],'0',s(),['normal'],data,units,{victory:true,inBattle:false,unlocked:true});const r=manual(first.items,['b'],first.stats,first.stones);const summary=equipmentStatistics(r.stats,data,units);eq(summary.acquired.total,'2');eq(summary.dismantled.total,'2');eq(r.stones,'4')});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}

@@ -331,3 +331,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.75
 - Fixed-count equipment strengthening target plan (+1/10/100/1000), per-level success rates and equipped level cap. MAX, cost rounding, resource debit, RNG and actual upgrades remain unimplemented. No UI or save integration.
+
+
+## V0.2.76 — 分解交易與統計整合（候選）
+依裝備設計書 §7、§8：既有手動分解及設定變更自動分解完成後按品質累加分解統計，與剩餘裝備、洗鍊石一起回傳；保留取得、特殊圖鑑及歷史最高等級。失敗不修改輸入。獨立純交易結果，未接正式UI、存檔、持久交易識別或未決強化取整及元素池。W50、Schema30不變。
