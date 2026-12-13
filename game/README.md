@@ -396,3 +396,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.110 — 隔離原生恢復通知 QA（候選）
 依決策349/350/374，使用既有原生IndexedDB隔離介面驗證恢復通知與唯讀行為；不新增時間欄位、不修復或覆寫、不接玩家存檔。
+
+
+## V0.2.111 — 隔離原生存檔失敗警告 QA（候選）
+依決策351/374，驗證既有警告模組與原生IndexedDB交易拒絕、關閉連線及後續合法交易；不新增警告清除、跨刷新保存或正式寫入規則。
