@@ -1,0 +1,23 @@
+import {shopCost,previewSupply} from '../src/equipment/shop.js?v=02670';
+export function shopChecks(data,units){const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+const a={id:'a',name:'a',quality:'normal',category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind:'bag'}};
+const opts={kind:'shop',wave:'50',gold:'100000000',stones:'10000',quantity:'1',inBattle:false};const p=(o={},xs=[])=>previewSupply(xs,data,units,{...opts,...o});const bag=n=>Array.from({length:n},(_,i)=>({...a,id:'a'+i}));
+check('W0 W1最低價格',()=>{eq(shopCost('0'),'5000');eq(shopCost('1'),'5000')});
+check('整數十次方精確邊界',()=>{for(const w of ['25','50','500','10000','999999999999999999999999999999']){const q=BigInt(shopCost(w)),n=5000n**10n*(BigInt(w)+19n)**13n,d=20n**13n;if(q**10n*d>n||(q+1n)**10n*d<=n)throw Error('floor')}});
+check('商店W24未解鎖',()=>eq(p({wave:'24'}).eligible,false));check('商店W25解鎖',()=>eq(p({wave:'25'}).eligible,true));
+check('製作W49未解鎖',()=>eq(p({kind:'craft',wave:'49'}).eligible,false));check('製作W50解鎖',()=>eq(p({kind:'craft'}).eligible,true));
+check('製作20石無金幣',()=>{const r=p({kind:'craft',gold:'0'});eq(r.unitStones,'20');eq(r.totalGold,'0');eq(r.eligible,true)});
+check('商店無石成本',()=>{const r=p({stones:'0'});eq(r.unitStones,'0');eq(r.eligible,true)});
+check('商店不足金幣',()=>eq(p({gold:'0'}).eligible,false));check('製作不足石',()=>eq(p({kind:'craft',stones:'19'}).eligible,false));
+check('製作恰20石',()=>eq(p({kind:'craft',stones:'20'}).eligible,true));
+check('批次成本無折扣',()=>{for(const quantity of ['1','10','100','1000'])eq(p({quantity}).totalGold,(BigInt(shopCost('50'))*BigInt(quantity)).toString())});
+check('製作MAX依石數',()=>eq(p({kind:'craft',stones:'59',quantity:'MAX'}).quantity,'2'));
+check('商店MAX依金幣',()=>eq(p({gold:(BigInt(shopCost('50'))*3n).toString(),quantity:'MAX'}).quantity,'3'));
+check('滿包拒絕',()=>eq(p({},bag(2000)).eligible,false));check('最後一格合法',()=>eq(p({},bag(1999)).eligible,true));
+check('MAX依開始前空位',()=>eq(p({quantity:'MAX'},bag(1998)).quantity,'2'));
+check('固定數量超過空位不合法',()=>eq(p({quantity:'10'},bag(1998)).eligible,false));
+check('穿戴不佔容量',()=>eq(p({},[{...a,location:{kind:'equipped',unitId:units.find(x=>x.kind==='character').id,slot:'armor'}}]).freeSlots,'2000'));
+check('暫存阻止兩功能',()=>{for(const kind of ['shop','craft'])eq(p({kind},[{...a,location:{kind:'overflow'}}]).eligible,false)});
+check('戰鬥暫停拒絕',()=>bad(()=>p({inBattle:true})));check('非法數量拒絕',()=>bad(()=>p({quantity:'2'})));check('非法資源及進度拒絕',()=>{bad(()=>p({gold:'-1'}));bad(()=>p({wave:'1.5'}));bad(()=>p({stones:1}))});
+check('不修改原裝備或產生抽選',()=>{const xs=[a],before=JSON.stringify(xs);const r=p({},xs);eq(JSON.stringify(xs),before);eq(Object.hasOwn(r,'items'),false);eq(Object.hasOwn(r,'rolls'),false)});
+const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};}
