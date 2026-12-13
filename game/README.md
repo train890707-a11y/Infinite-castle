@@ -404,3 +404,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.112 — 隔離戰鬥效能採樣（候選）
 依決策372/374，戰鬥QA獨立顯示邏輯單步耗時及指定快照事件、物件數量；不修改戰鬥引擎、正式存檔或自動調整效能。FPS留待獨立量測。
+
+
+## V0.2.113 — 隔離畫面更新頻率採樣（候選）
+依決策356/357/372/374，戰鬥QA獨立使用requestAnimationFrame時間戳量測瀏覽器回呼頻率，非實際呈現幀數或遊戲繪製FPS；手動開始停止、頁面隱藏時停止，不改戰鬥排程或存檔。
