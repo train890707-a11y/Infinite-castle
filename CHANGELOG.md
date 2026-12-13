@@ -474,3 +474,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.111 — 隔離原生存檔失敗警告 QA（候選）
 依決策351/374，驗證既有警告模組與原生IndexedDB交易拒絕、關閉連線及後續合法交易；不新增警告清除、跨刷新保存或正式寫入規則。
+
+
+## V0.2.112 — 隔離戰鬥效能採樣（候選）
+依決策372/374，戰鬥QA獨立顯示邏輯單步耗時及指定快照事件、物件數量；不修改戰鬥引擎、正式存檔或自動調整效能。FPS留待獨立量測。

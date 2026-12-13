@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createPerformanceMonitor} from '../game/qa/performance-monitor.js';
+import {build} from '../game/qa/engine.js';
+const results=[];
+function check(name,f){try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+const empty={};
+const clock=(...values)=>()=>values.shift();
+check('初始無耗時樣本且數量為零',()=>{const r=createPerformanceMonitor().snapshot(empty);assert.equal(r.steps,0);assert.equal(r.timingSamples,0);for(const k of ['lastLogicMs','meanLogicMs','maxLogicMs'])assert.equal(r[k],null);assert.deepEqual(Object.values(r.retainedEvents),[0,0,0,0,0]);assert.deepEqual(Object.values(r.objectCounts),[0,0,0])});
+check('只呼叫一次邏輯並保留回傳值',()=>{const m=createPerformanceMonitor(clock(10,12.5));let calls=0;assert.equal(m.measureStep(()=>{calls++;return 17}),17);assert.equal(calls,1);assert.equal(m.snapshot(empty).lastLogicMs,2.5)});
+check('累積平均最大與零耗時',()=>{const m=createPerformanceMonitor(clock(1,3,5,5,8,14));for(let i=0;i<3;i++)m.measureStep(()=>{});const r=m.snapshot(empty);assert.equal(r.steps,3);assert.equal(r.timingSamples,3);assert.equal(r.lastLogicMs,6);assert.equal(r.meanLogicMs,8/3);assert.equal(r.maxLogicMs,6)});
+check('不合法時鐘樣本不污染計數或統計',()=>{const m=createPerformanceMonitor(clock(5,3,0,NaN,2,6));for(let i=0;i<3;i++)m.measureStep(()=>{});const r=m.snapshot(empty);assert.equal(r.steps,3);assert.equal(r.timingSamples,1);assert.equal(r.meanLogicMs,4)});
+check('邏輯例外原樣傳遞且不重試',()=>{const m=createPerformanceMonitor(clock(0,1));let calls=0;const err=Error('fixture');assert.throws(()=>m.measureStep(()=>{calls++;throw err}),e=>e===err);assert.equal(calls,1);assert.equal(m.snapshot(empty).steps,0)});
+check('指定事件與物件分類計數不修改來源',()=>{const s={events:[1,2],burnEvents:[1],magic:{events:[1,2,3]},defense:{events:[]},summons:{events:[1],units:[{},{}]},enemies:[{hp:1}],guard:{alive:false},barrier:{hp:0},black:null};const copy=structuredClone(s),m=createPerformanceMonitor();const r=m.snapshot(s);assert.deepEqual(r.retainedEvents,{attack:2,burn:1,magic:3,defense:0,summon:1});assert.deepEqual(r.objectCounts,{enemies:1,summons:2,frontlineRecords:2});assert.deepEqual(s,copy)});
+check('公開快照與新場監測隔離',()=>{const m=createPerformanceMonitor(clock(0,1));m.measureStep(()=>{});const r=m.snapshot(empty);r.steps=99;r.objectCounts.enemies=99;assert.equal(m.snapshot(empty).steps,1);assert.equal(m.snapshot(empty).objectCounts.enemies,0);assert.equal(createPerformanceMonitor().snapshot(empty).steps,0)});
+check('真戰鬥引擎採樣前後固定步進與狀態一致',()=>{const config=JSON.parse(fs.readFileSync('game/data/initial.json')),data=JSON.parse(fs.readFileSync('game/data/enemies.json'));const settings={wave:70,mp:123,count:1,gold:'12345',enemy:'E001',placement:{2:'CHR025',4:'CHR026',3:'FAC15'},levels:{CHR025:5,CHR026:1,FAC15:1}};const a=build(config,data,settings),b=build(config,data,settings),m=createPerformanceMonitor();assert.deepEqual(a.battle.snapshot(),b.battle.snapshot());for(let i=0;i<100;i++){m.measureStep(()=>a.battle.step());b.battle.step();assert.deepEqual(a.battle.snapshot(),b.battle.snapshot())}const s=a.battle.snapshot(),r=m.snapshot(s);assert.equal(s.time,2000);assert.equal(r.steps,100);assert.equal(r.timingSamples,100);assert.ok(Number.isFinite(r.maxLogicMs)&&r.maxLogicMs>=0);assert.equal(r.objectCounts.enemies,s.enemies.length);assert.deepEqual(a.summary(),b.summary())});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
