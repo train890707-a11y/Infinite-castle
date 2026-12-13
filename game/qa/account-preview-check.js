@@ -1,0 +1,38 @@
+import {strengthenForAccount,strengthenBatchForAccount,rerollForAccount,supplyForAccount,catalogForAccount} from '../src/equipment/account-preview.js?v=02800';
+import {shopCost} from '../src/equipment/shop.js?v=02670';
+export function accountPreviewChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const u=units.find(x=>x.kind==='character').id;
+ const a={id:'a',name:'a',quality:'fine',category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:[{kind:data.pools.armor.extra[0],ratio:1}],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind:'bag'}};
+ const opts={highestCleared:'50',inBattle:false,quantity:'10'};
+ const single=(o={},xs=[a])=>strengthenForAccount(xs,'a',{[u]:'1'},data,units,{...opts,...o});
+ const batch=(o={},xs=[a])=>strengthenBatchForAccount(xs,'a',{[u]:'1'},data,units,{...opts,...o});
+ const roll=(o={},xs=[a])=>rerollForAccount(xs,'a',data,units,{...opts,...o});
+ const supply=(o={},xs=[])=>supplyForAccount(xs,data,units,{...opts,kind:'shop',gold:'999999999999999999999999999999999999999999999999999999999999',stones:'10000',...o});
+ const catalog=(o={},ids=[])=>catalogForAccount(data,units,ids,{...opts,...o});
+ check('帳號W9單件強化拒絕',()=>bad(()=>single({highestCleared:'9',unlocked:true})));
+ check('帳號W10單件強化',()=>eq(single({highestCleared:'10',unlocked:false}).targetLevel,'2'));
+ check('帳號W9批量拒絕',()=>bad(()=>batch({highestCleared:'9',unlocked:true})));
+ check('帳號W10批量',()=>eq(batch({highestCleared:'10'}).targetLevel,'11'));
+ check('帳號W49洗鍊拒絕',()=>bad(()=>roll({highestCleared:'49',unlocked:true})));
+ check('帳號W50洗鍊',()=>eq(roll({unlocked:false}).gold,'100'));
+ check('帳號W24商店拒絕',()=>eq(supply({highestCleared:'24',wave:'50',unlocked:true}).eligible,false));
+ check('帳號W25商店',()=>eq(supply({highestCleared:'25',wave:'1'}).eligible,true));
+ check('帳號W49製作拒絕',()=>eq(supply({kind:'craft',highestCleared:'49',wave:'50'}).eligible,false));
+ check('帳號W50製作',()=>eq(supply({kind:'craft',unlocked:false}).totalStones,'200'));
+ check('帳號W49圖鑑遮蔽',()=>eq(catalog({highestCleared:'49',unlocked:true},[data.specialTemplates[0].id]),{unlocked:false,entries:[]}));
+ check('帳號W50圖鑑揭露',()=>eq(catalog({unlocked:false},[data.specialTemplates[0].id]).entries[0].name,data.specialTemplates[0].name));
+ check('商店價格只依歷史W',()=>eq(supply({highestCleared:'100',currentWave:'1',wave:'1'}).unitGold,shopCost('100')));
+ check('低關重刷不取消資格',()=>{eq(single({currentWave:'1'}).targetLevel,'2');eq(roll({currentWave:'1'}).stones,'1');eq(catalog({currentWave:'1'}).entries.length,20)});
+ check('超大歷史W',()=>{const highestCleared='999999999999999999999999999999';eq(supply({highestCleared}).unitGold,shopCost(highestCleared));eq(batch({highestCleared}).targetLevel,'11');eq(roll({highestCleared}).gold,'100')});
+ check('非法歷史W一致拒絕',()=>{for(const highestCleared of [undefined,null,50,'-1','01','2.5'])for(const f of [single,batch,roll,supply,catalog])bad(()=>f({highestCleared}))});
+ check('戰鬥中交易預覽拒絕',()=>{for(const f of [single,batch,roll,supply])bad(()=>f({inBattle:true}))});
+ check('穿戴上限保持',()=>{const w={...a,level:'20',location:{kind:'equipped',unitId:u,slot:'armor'}};eq(batch({},[w]).targetLevel,'21');bad(()=>single({},[{...w,level:'21'}]))});
+ check('鎖定仍可強化洗鍊',()=>{eq(single({},[{...a,locked:true}]).targetLevel,'2');eq(roll({},[{...a,locked:true}]).gold,'100')});
+ check('暫存維持限制',()=>{const xs=[{...a,location:{kind:'overflow'}}];for(const f of [single,batch,roll])bad(()=>f({},xs));eq(supply({},xs).eligible,false);eq(supply({kind:'craft'},xs).eligible,false)});
+ check('MAX強化仍未接入',()=>bad(()=>batch({quantity:'MAX'})));
+ check('供應MAX沿用開始前資源',()=>eq(supply({kind:'craft',quantity:'MAX',stones:'59'}).quantity,'2'));
+ check('唯讀與回傳獨立',()=>{const before=JSON.stringify([a,data]);const r=batch();r.steps[0].successPercent=0;eq(batch().steps[0].successPercent,100);catalog().entries[0].name='x';eq(catalog().entries[0].name,'？');roll();supply({},[a]);eq(JSON.stringify([a,data]),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
