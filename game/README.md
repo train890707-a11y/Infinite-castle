@@ -312,3 +312,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.89 — 等級重置交易檢查點（候選）
 依技術決策220/333/340/342，匯出並還原可信最新記憶體檢查點，保留帳號、裝備、BigInt提交序號及成功操作ID，拒絕不一致序號、重複ID及非法投入／裝備。不接正式存檔、跨分頁、跨重啟、舊檢查點防回滾或玩家UI。Schema30、W50不變。
+
+
+## V0.2.90 — 重置交易檢查點JSON編解碼（候選）
+依技術決策328/340/342，獨立標記式JSON保留BigInt、操作ID、帳號與裝備資料，編解碼沿用既有還原驗證；非正式存檔格式，不接持久化、跨分頁、跨重啟或防回滾。Schema30、W50不變。
