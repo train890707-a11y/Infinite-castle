@@ -1,0 +1,1 @@
+import fs from 'node:fs';import {battleEntryChecks} from '../game/qa/battle-entry-check.js';const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),'utf8'));const r=battleEntryChecks(read('../game/data/equipment.json'),read('../game/data/initial.json'));console.log(JSON.stringify(r,null,2));if(r.failed)process.exitCode=1;

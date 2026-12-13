@@ -1,0 +1,34 @@
+import {createEquipmentAwareController} from '../src/equipment/battle-entry.js?v=02780';
+import {createController} from '../src/core/controller.js?v=02510';
+import {claimOverflow,setItemLock} from '../src/equipment/inventory.js?v=02600';
+import {dismantleWithStatistics} from '../src/equipment/dismantle-statistics.js?v=02760';
+import {emptyAcquisitionStats,acquireVictoryRewards} from '../src/equipment/acquisition.js?v=02630';
+export function battleEntryChecks(data,config){
+ const units=config.units,results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const item=(id,kind='bag')=>({id,name:id,quality:'normal',category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind}});
+ const a=item('a'),b=item('b','overflow'),c=item('c','overflow');
+ let items=[],reads=0;const make=(restored=null)=>createEquipmentAwareController(config,null,restored,{data,readItems:()=>{reads++;return items}});const begin=(g,id='test')=>g.dispatch({type:'beginBattle',id});
+ check('空背包可開始',()=>{items=[];const g=make();eq(begin(g),true);eq(g.snapshot().active.id,'test')});
+ check('暫存拒絕開始且不改狀態',()=>{items=[b];const g=make(),s=g.snapshot();eq(begin(g),false);eq(g.snapshot().active,s.active);eq(g.snapshot().gold,s.gold);eq(g.snapshot().wave,s.wave)});
+ check('鎖定暫存仍拒絕',()=>{items=setItemLock([b],'b',true,data,units,false);eq(begin(make()),false)});
+ check('部分領取仍拒絕',()=>{items=claimOverflow([b,c],['b'],data,units,false);eq(begin(make()),false)});
+ check('部分分解仍拒絕',()=>{items=dismantleWithStatistics([b,c],['b'],'0',emptyAcquisitionStats(),data,units,{confirmed:true,unlocked:true,inBattle:false}).items;eq(begin(make()),false)});
+ check('領取後不自動開始且手動可開始',()=>{items=[b];const g=make();eq(begin(g),false);items=claimOverflow(items,['b'],data,units,false);eq(g.snapshot().active,null);eq(begin(g,'retry'),true)});
+ check('分解清空後可開始',()=>{items=[b];const g=make();eq(begin(g),false);items=dismantleWithStatistics(items,['b'],'0',emptyAcquisitionStats(),data,units,{confirmed:true,unlocked:true,inBattle:false}).items;eq(begin(g),true)});
+ const full=Array.from({length:2000},(_,i)=>item('bag'+i));
+ check('滿包無暫存可開始',()=>{items=full;eq(begin(make()),true)});
+ check('勝利取得溢出阻擋下一次開始',()=>{items=[];const g=make();eq(begin(g),true);eq(g.dispatch({type:'settle',id:'test',gold:0n,wave:1n,win:true}),true);items=acquireVictoryRewards(full,[a],'0',emptyAcquisitionStats(),[],data,units,{victory:true,inBattle:false,unlocked:true}).items;eq(begin(g,'next'),false)});
+ check('既有戰鬥仍可結算',()=>{items=[];const g=make();eq(begin(g),true);items=[b];eq(g.dispatch({type:'settle',id:'test',gold:1n,wave:1n,win:true}),true);eq(g.snapshot().gold,1n)});
+ check('既有戰鬥仍可checkpoint及recover',()=>{items=[];const g=make();eq(begin(g),true);items=[b];eq(g.dispatch({type:'checkpoint',id:'test',earned:2n}),true);eq(g.dispatch({type:'recoverBattle'}),true);eq(g.snapshot().gold,2n);eq(begin(g),false)});
+ check('既有active拒絕重複開始',()=>{items=[];const g=make();eq(begin(g),true);eq(begin(g,'other'),false);eq(g.snapshot().active.id,'test')});
+ check('每次開始重新讀取',()=>{items=[b];const g=make(),n=reads;eq(begin(g),false);eq(begin(g),false);eq(reads,n+2);items=[];eq(begin(g),true)});
+ check('非開始動作不讀取裝備',()=>{items=[b];const g=make(),n=reads;eq(g.dispatch({type:'open',page:'more'}),true);eq(reads,n)});
+ check('恢復狀態仍阻擋新戰鬥',()=>{items=[b];const g=make(createController(config).snapshot());eq(begin(g),false)});
+ check('重複實體拒絕且不開始',()=>{items=[b,b];const g=make();bad(()=>begin(g));eq(g.snapshot().active,null)});
+ check('非法清單拒絕且不開始',()=>{items=null;const g=make();bad(()=>begin(g));eq(g.snapshot().active,null)});
+ check('缺少讀取器拒絕',()=>bad(()=>createEquipmentAwareController(config,null,null,{data})));
+ check('讀取器錯誤不開始',()=>{const g=createEquipmentAwareController(config,null,null,{data,readItems:()=>{throw Error('read error')}});bad(()=>begin(g));eq(g.snapshot().active,null)});
+ check('不修改裝備輸入',()=>{items=[a,b];const before=JSON.stringify(items);eq(begin(make()),false);eq(JSON.stringify(items),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
