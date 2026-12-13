@@ -1,0 +1,34 @@
+import {wearCommon,unwearCommon} from '../src/equipment/wear.js?v=02640';
+import {validateInventory} from '../src/equipment/validate.js?v=02550';
+export function wearChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(a!==b)throw Error(`${a} != ${b}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const [u,v]=units.filter(x=>x.kind==='character').map(x=>x.id),[f,g]=units.filter(x=>x.kind==='facility').map(x=>x.id);const levels={[u]:'1',[v]:'10',[f]:'1',[g]:'1'};
+ const make=(id,category='light',level='1',locked=false)=>({id,name:id,quality:'normal',category,level,core:{kind:data.pools[data.categories.find(x=>x.id===category).slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location:{kind:'bag'}});
+ const a=make('a'),b=make('b','heavy'),r=make('r','ring'),c=make('c','facilityCore'),m=make('m','facilityModule');const wear=(xs,id='a',unit=u,slot='armor',lv=levels,active=false)=>wearCommon(xs,id,unit,slot,lv,data,units,active);const off=(xs,id='a',active=false)=>unwearCommon(xs,id,data,units,active);const loc=(xs,id)=>xs.find(x=>x.id===id).location;const count=xs=>validateInventory(xs,data,units).bag;
+ check('三類防具共用',()=>{for(const k of ['light','medium','heavy'])for(const unit of [u,v])eq(loc(wear([make('a',k)],'a',unit),'a').unitId,unit)});
+ check('三類飾品共用',()=>{for(const k of ['ring','necklace','talisman'])eq(loc(wear([make('a',k)],'a',u,'accessory'),'a').slot,'accessory')});
+ check('設施核心共用',()=>{for(const unit of [f,g])eq(loc(wear([c],'c',unit,'core'),'c').unitId,unit)});
+ check('設施模組共用',()=>eq(loc(wear([m],'m',f,'module'),'m').slot,'module'));
+ check('Lv差20合法',()=>eq(loc(wear([make('a','light','21')]),'a').kind,'equipped'));
+ check('Lv差21拒絕',()=>bad(()=>wear([make('a','light','22')])));
+ check('大數等級精確',()=>{const n=999999999999999999999n;eq(loc(wear([make('a','light',String(n+20n))],'a',u,'armor',{[u]:String(n)}),'a').kind,'equipped');bad(()=>wear([make('a','light',String(n+21n))],'a',u,'armor',{[u]:String(n)}))});
+ check('未持有單位拒絕',()=>bad(()=>wear([a],'a',u,'armor',{})));
+ check('未知單位拒絕',()=>bad(()=>wear([a],'a','bad','armor',{bad:'1'})));
+ check('類別欄位不符拒絕',()=>bad(()=>wear([r],'r',u,'armor')));
+ check('角色設施欄位分離',()=>{bad(()=>wear([a],'a',f,'armor'));bad(()=>wear([c],'c',u,'core'))});
+ check('一般武器未接入',()=>bad(()=>wear([make('a','magic')],'a',u,'weapon')));
+ check('暫存不得直接穿戴',()=>bad(()=>wear([{...a,location:{kind:'overflow'}}])));
+ check('鎖定只保護分解',()=>{const x=wear([{...a,locked:true}]);eq(x[0].locked,true);eq(off(x)[0].locked,true)});
+ check('直接卸除回背包',()=>eq(loc(off(wear([a])),'a').kind,'bag'));
+ check('同欄交換原物回包',()=>{const x=wear(wear([a,b]),'b');eq(loc(x,'a').kind,'bag');eq(loc(x,'b').kind,'equipped');eq(count(x),1)});
+ check('跨角色免費轉移不複製',()=>{const x=wear(wear([a]),'a',v);eq(x.length,1);eq(loc(x,'a').unitId,v)});
+ check('同一位置重做不複製',()=>{const x=wear([a]);eq(JSON.stringify(wear(x)),JSON.stringify(x))});
+ const full=Array.from({length:2000},(_,i)=>make('full'+i));
+ check('滿包交換合法',()=>{const x=[...full,...wear([a])];const y=wear(x,'full0');eq(count(y),2000);eq(loc(y,'a').kind,'bag')});
+ check('滿包直接卸除拒絕',()=>{const x=[...full,...wear([a])];bad(()=>off(x));eq(count(x),2000)});
+ check('滿包跨角色占用增加拒絕',()=>{const x=[...full,...wear([a]),...wear([b],'b',v)];bad(()=>wear(x,'a',v));eq(loc(x,'a').unitId,u)});
+ check('戰鬥及暫停拒絕',()=>{bad(()=>wear([a],'a',u,'armor',levels,true));bad(()=>off(wear([a]),'a',true))});
+ check('未知ID及非穿戴卸除拒絕',()=>{bad(()=>wear([a],'missing'));bad(()=>off([a]))});
+ check('原資料不變且結果深拷貝',()=>{const x=[a,b],before=JSON.stringify(x);const y=wear(x);y[1].core.ratio=.9;eq(JSON.stringify(x),before);bad(()=>wear([a,a]));eq(JSON.stringify(x),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
