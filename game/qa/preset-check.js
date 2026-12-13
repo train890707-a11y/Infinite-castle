@@ -1,0 +1,33 @@
+import {previewCommonPreset} from '../src/equipment/preset.js?v=02700';
+import {wearCommon} from '../src/equipment/wear.js?v=02640';
+export function presetChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('mismatch')};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const [u,v]=units.filter(x=>x.kind==='character').map(x=>x.id),[f]=units.filter(x=>x.kind==='facility').map(x=>x.id),levels={[u]:'1',[v]:'10',[f]:'1'};
+ const make=(id,category='light',level='1',locked=false)=>({id,name:id,quality:'normal',category,level,core:{kind:data.pools[data.categories.find(x=>x.id===category).slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location:{kind:'bag'}});
+ const ref=(itemId,unitId=u,slot='armor')=>({unitId,slot,itemId}),a=make('a'),b=make('b','heavy'),r=make('r','ring'),c=make('c','facilityCore'),m=make('m','facilityModule');const plan=(xs,rs,lv=levels,active=false)=>previewCommonPreset(xs,rs,lv,data,units,active);const wear=(xs,id='a',unit=u)=>wearCommon(xs,id,unit,'armor',levels,data,units,false);const loc=(p,id)=>p.projectedItems.find(x=>x.id===id).location;
+ check('空引用',()=>eq(plan([], [ref(null)]).slots,[{...ref(null),reason:'empty'}]));
+ check('缺失引用清除提示',()=>eq(plan([], [ref('missing')]).slots,[{...ref(null),reason:'missing'}]));
+ check('有效防具引用',()=>eq(loc(plan([a],[ref('a')]),'a'),{kind:'equipped',unitId:u,slot:'armor'}));
+ check('飾品及設施兩欄',()=>eq(plan([r,c,m],[ref('r',u,'accessory'),ref('c',f,'core'),ref('m',f,'module')]).counts.equipped,3));
+ check('類別不符留空',()=>eq(plan([r],[ref('r')]).slots[0].reason,'category'));
+ check('等級差20',()=>eq(plan([make('a','light','21')],[ref('a')]).slots[0].reason,null));
+ check('等級差21留空',()=>eq(plan([make('a','light','22')],[ref('a')]).slots[0].reason,'level'));
+ check('超大等級',()=>{const n=10n**50n;eq(plan([make('a','light',String(n+20n))],[ref('a')],{[u]:String(n)}).slots[0].reason,null)});
+ check('暫存留空',()=>eq(plan([{...a,location:{kind:'overflow'}}],[ref('a')]).slots[0].reason,'overflow'));
+ check('武器不接入',()=>bad(()=>plan([a],[ref('a',u,'weapon')])));
+ check('未知單位拒絕',()=>bad(()=>plan([a],[ref('a','unknown')])));
+ check('未持有單位拒絕',()=>bad(()=>plan([a],[ref('a')],{})));
+ check('重複欄位拒絕',()=>bad(()=>plan([a,b],[ref('a'),ref('b')])));
+ check('重複實體引用拒絕',()=>bad(()=>plan([a],[ref('a'),ref('a',v)])));
+ check('跨單位轉移',()=>{const p=plan(wear([a]),[ref('a',v)]);eq(loc(p,'a').unitId,v);eq(p.projectedItems.length,1)});
+ check('鎖定保留',()=>eq(plan([{...a,locked:true}],[ref('a')]).projectedItems[0].locked,true));
+ check('原有裝備回包',()=>eq(loc(plan(wear([a,b]),[ref('b')]),'a'),{kind:'bag'}));
+ check('缺失欄位原裝備回包',()=>eq(loc(plan(wear([a]),[ref('missing')]),'a'),{kind:'bag'}));
+ check('雙向交換以最終容量判斷',()=>{const x=wear(wear([a,b]),'b',v);const p=plan(x,[ref('b'),ref('a',v)]);eq(loc(p,'a').unitId,v);eq(loc(p,'b').unitId,u);eq(p.counts.bag,0)});
+ const full=Array.from({length:2000},(_,i)=>make('full'+i));
+ check('滿包等量交換',()=>eq(plan([...full,...wear([a])],[ref('full0')]).counts.bag,2000));
+ check('滿包最終超限整次拒絕',()=>bad(()=>plan([...full,...wear([a])],[ref(null)])));
+ check('未列欄位保持原狀',()=>eq(loc(plan(wear([a,b]),[ref('b',v)]),'a').unitId,u));
+ check('戰鬥及暫停拒絕',()=>bad(()=>plan([a],[ref('a')],levels,true)));
+ check('原資料唯讀與深拷貝',()=>{const x=[a],refs=[ref('a')],before=JSON.stringify([x,refs]);const p=plan(x,refs);p.projectedItems[0].core.ratio=.9;p.slots[0].itemId=null;eq(JSON.stringify([x,refs]),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};}
