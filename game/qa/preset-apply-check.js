@@ -1,0 +1,34 @@
+import {applyCommonPreset} from '../src/equipment/preset-apply.js?v=02710';
+import {previewCommonPreset} from '../src/equipment/preset.js?v=02700';
+import {wearCommon} from '../src/equipment/wear.js?v=02640';
+export function presetApplyChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('mismatch')};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const [u,v]=units.filter(x=>x.kind==='character').map(x=>x.id),[f]=units.filter(x=>x.kind==='facility').map(x=>x.id),levels={[u]:'1',[v]:'10',[f]:'1'};
+ const make=(id,category='light',level='1',locked=false)=>({id,name:id,quality:'normal',category,level,core:{kind:data.pools[data.categories.find(x=>x.id===category).slot].core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked,location:{kind:'bag'}});
+ const ref=(itemId,unitId=u,slot='armor')=>({unitId,slot,itemId}),a=make('a'),b=make('b','heavy'),r=make('r','ring'),c=make('c','facilityCore'),m=make('m','facilityModule');const apply=(xs,rs,lv=levels,active=false)=>applyCommonPreset(xs,rs,lv,data,units,active);const wear=(xs,id='a',unit=u)=>wearCommon(xs,id,unit,'armor',levels,data,units,false);const loc=(p,id)=>p.items.find(x=>x.id===id).location;
+ check('提交與預覽一致',()=>{const p=previewCommonPreset([a,b],[ref('a')],levels,data,units,false),t=apply([a,b],[ref('a')]);eq(t.items,p.projectedItems);eq(t.slots,p.slots);eq(t.counts,p.counts)});
+ check('實體引用輸出',()=>eq(apply([a],[ref('a')]).references,[ref('a')]));
+ check('缺失清除引用',()=>eq(apply([], [ref('missing')]).references,[ref(null)]));
+ check('空欄卸下',()=>eq(loc(apply(wear([a]),[ref(null)]),'a'),{kind:'bag'}));
+ check('提交時裝備已不存在',()=>{previewCommonPreset([a],[ref('a')],levels,data,units,false);eq(apply([],[ref('a')]).slots[0].reason,'missing')});
+ check('提交時等級變更',()=>{const x=make('a','light','22');previewCommonPreset([x],[ref('a')],{[u]:'2'},data,units,false);eq(apply([x],[ref('a')]).slots[0].reason,'level')});
+ check('提交時暫存',()=>eq(apply([{...a,location:{kind:'overflow'}}],[ref('a')]).slots[0].reason,'overflow'));
+ check('提交時戰鬥拒絕',()=>bad(()=>apply([a],[ref('a')],levels,true)));
+ check('未明確戰鬥狀態拒絕',()=>bad(()=>applyCommonPreset([a],[ref('a')],levels,data,units)));
+ check('跨單位實際轉移',()=>eq(loc(apply(wear([a]),[ref('a',v)]),'a').unitId,v));
+ check('雙向交換',()=>{const x=wear(wear([a,b]),'b',v),t=apply(x,[ref('b'),ref('a',v)]);eq(loc(t,'a').unitId,v);eq(loc(t,'b').unitId,u)});
+ check('四種共用欄位',()=>eq(apply([a,r,c,m],[ref('a'),ref('r',u,'accessory'),ref('c',f,'core'),ref('m',f,'module')]).counts.equipped,4));
+ check('鎖定及原始屬性保留',()=>{const x={...a,locked:true};const y=apply([x],[ref('a')]).items[0];eq({...y,location:x.location},x)});
+ check('不合法類別清除',()=>eq(apply([r],[ref('r')]).references,[ref(null)]));
+ check('未列欄位保留',()=>eq(loc(apply(wear([a,b]),[ref('b',v)]),'a').unitId,u));
+ check('重複引用整次拒絕',()=>bad(()=>apply([a],[ref('a'),ref('a',v)])));
+ check('重複欄位整次拒絕',()=>bad(()=>apply([a,b],[ref('a'),ref('b')])));
+ check('武器未接入',()=>bad(()=>apply([a],[ref('a',u,'weapon')])));
+ const full=Array.from({length:2000},(_,i)=>make('full'+i));
+ check('滿包合法等量交換',()=>eq(apply([...full,...wear([a])],[ref('full0')]).counts.bag,2000));
+ check('滿包超限原子拒絕',()=>{const x=[...full,...wear([a])],before=JSON.stringify(x);bad(()=>apply(x,[ref(null)]));eq(JSON.stringify(x),before)});
+ check('提交時容量已變更',()=>{previewCommonPreset(wear([a]),[ref(null)],levels,data,units,false);bad(()=>apply([...full,...wear([a])],[ref(null)]))});
+ check('原始資料及回傳深拷貝',()=>{const x=[a],rs=[ref('a')],before=JSON.stringify([x,rs]);const t=apply(x,rs);t.items[0].core.ratio=.9;t.references[0].itemId=null;t.slots[0].itemId=null;eq(JSON.stringify([x,rs]),before)});
+ check('未持有單位拒絕',()=>bad(()=>apply([a],[ref('a')],{})));
+ check('無變更配置可重複計算',()=>{const t=apply([a],[ref('a')]);eq(apply(t.items,t.references).items,t.items)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};}
