@@ -1,0 +1,24 @@
+import {specialCatalog} from '../src/equipment/catalog.js?v=02690';
+import {acquireVictoryRewards,emptyAcquisitionStats} from '../src/equipment/acquisition.js?v=02630';
+export function catalogChecks(data,units){const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:String(e.message)})}};const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('mismatch')};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};const ts=data.specialTemplates,t=ts[0],ids=ts.map(t=>t.id),get=(d=[],unlocked=true)=>specialCatalog(data,units,d,{unlocked});
+check('未解鎖不顯示',()=>eq(get(ids,false),{unlocked:false,entries:[]}));
+check('20模板',()=>eq(get().entries.length,20));
+check('未取得僅問號品質',()=>eq(get().entries,ts.map(t=>({name:'？',quality:t.quality}))));
+check('傳說12神話8',()=>eq(['legendary','mythic'].map(q=>get().entries.filter(t=>t.quality===q).length),[12,8]));
+check('單一發現揭露',()=>eq(get([t.id]).entries.filter(x=>x.name!=='？').map(x=>x.name),[t.name]));
+check('全發現名稱',()=>eq(get(ids).entries.map(x=>x.name),ts.map(x=>x.name)));
+check('類別',()=>eq(get(ids).entries.map(x=>x.category),ts.map(x=>x.category)));
+check('核心屬性',()=>eq(get([t.id]).entries[0].core,{kind:t.core,...data.attributes[t.core],ratioRange:data.coreRatio}));
+check('額外數量及倍率範圍',()=>{const x=get([t.id]).entries[0];eq(x.extraCount,3);eq(x.extraRatioRange,data.extraRatio)});
+check('固有效果原文',()=>eq(get(ids).entries.map(x=>x.intrinsicText),ts.map(x=>x.intrinsicText)));
+check('專屬限制',()=>eq(get(ids).entries.map(x=>x.exclusiveUnit),ts.map(x=>x.exclusiveUnit)));
+check('共用來源14',()=>eq(get(ids).entries.filter(x=>x.source.kind==='sharedBoss').length,14));
+check('專屬Boss來源6',()=>eq(get(ids).entries.filter(x=>x.source.kind==='specificBoss').map(x=>x.source.boss).sort(),['B001','B002','B003','B004','B005','B006']));
+check('不公開機率或未定詞條池',()=>{for(const x of get(ids).entries)eq(Object.keys(x),['name','quality','category','core','extraCount','extraRatioRange','intrinsicText','exclusiveUnit','source'])});
+check('無收藏獎勵',()=>eq(Object.keys(get(ids)),['unlocked','entries']));
+check('未知登錄拒絕',()=>bad(()=>get(['unknown'])));
+check('重複登錄拒絕',()=>bad(()=>get([t.id,t.id])));
+check('非法解鎖狀態拒絕',()=>bad(()=>get([],1)));
+check('輸出隔離及唯讀',()=>{const before=JSON.stringify(data),d=[t.id],r=get(d);r.entries[0].core.ratioRange[0]=0;r.entries[0].extraRatioRange[0]=0;eq(JSON.stringify(data),before);eq(d,[t.id])});
+check('先登錄再分解仍揭露',()=>{const c=data.categories.find(c=>c.id===t.category),item={id:'catalog-test',name:t.name,quality:t.quality,category:t.category,level:'1',core:{kind:t.core,ratio:1},extras:data.pools[c.slot].extra.slice(0,3).map(kind=>({kind,ratio:1})),templateId:t.id,intrinsicText:t.intrinsicText,source:'QA',acquiredAt:0,locked:false,location:{kind:'bag'}};const r=acquireVictoryRewards([], [item],'0',emptyAcquisitionStats(),[t.quality],data,units,{victory:true,inBattle:false,unlocked:true});eq(r.items,[]);eq(r.stones,'20');eq(get(r.stats.discovered).entries[0].name,t.name)});
+const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};}
