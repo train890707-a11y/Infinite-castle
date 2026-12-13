@@ -1,0 +1,31 @@
+import {exportResetCheckpoint} from '../src/equipment/reset-checkpoint-export.js?v=021000';
+import {createResetCheckpointAdapter} from '../src/equipment/reset-checkpoint-adapter.js?v=02950';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+import {sealResetCheckpoint,openResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetExportChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(a!==b)throw Error('unexpected value')};
+ const bad=async(f,message)=>{try{await f()}catch(e){eq(e.message,message);return}throw Error('expected rejection')};
+ const account={owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:10n**100n,active:null,draft:null};
+ const original=await sealResetCheckpoint(createResetSession(account,[],data,units).exportCheckpoint(),data,units);
+ const exp=a=>exportResetCheckpoint(a,data,units);
+ const init=async()=>{const a=createResetCheckpointAdapter();await a.compareAndSwap(await a.read(),{main:original,backup:null});return a};
+ const fixture=(main,backup)=>({read:async()=>({main,backup}),compareAndSwap:async()=>{throw Error('unexpected write')}});
+ const unchanged=async(a,p)=>{const q=await a.read();eq(q.main,p.main);eq(q.backup,p.backup)};
+ const act={operationId:'a',expectedSequence:0n,unitId:u,inBattle:false};
+ await check('完整主檔JSON原樣匯出',async()=>{const a=await init(),p=await a.read(),r=await exp(a);eq(r.json,original);eq(r.source,'main');eq(r.possibleProgressLoss,false);eq(JSON.parse(r.json)[0],'reset-checkpoint-sha256');await unchanged(a,p)});
+ await check('匯出完整交易狀態及大數',async()=>{const a=await init(),t=await submitResetCheckpoint(a,act,data,units),p=await a.read(),r=await exp(a),c=await openResetCheckpoint(r.json,data,units);eq(r.json,t.sealed);eq(c.sequence,1n);eq(c.committedIds.join(','),'a');eq(c.account.gold,account.gold+456n);eq(c.account.levels[u],1n);await unchanged(a,p)});
+ await check('損壞主檔匯出有效備份並標示風險',async()=>{const a=await init();await a.compareAndSwap(await a.read(),{main:'broken',backup:original});const p=await a.read(),r=await exp(a);eq(r.json,original);eq(r.source,'backup');eq(r.possibleProgressLoss,true);await unchanged(a,p)});
+ await check('缺失主檔匯出備份',async()=>{const r=await exp(fixture(null,original));eq(r.source,'backup');eq(r.json,original)});
+ await check('有效主檔優先於損壞備份',async()=>eq((await exp(fixture(original,'bad'))).json,original));
+ await check('空儲存拒絕匯出',async()=>bad(()=>exp(fixture(null,null)),'no checkpoint to export'));
+ await check('雙損壞拒絕匯出',async()=>bad(()=>exp(fixture('broken','bad')),'no valid checkpoint'));
+ await check('不相容主檔拒絕匯出',async()=>{const e=JSON.parse(original);e[1]=2;await bad(()=>exp(fixture(JSON.stringify(e),original)),'incompatible main checkpoint')});
+ await check('讀取錯誤原樣傳遞',async()=>bad(()=>exp({read:async()=>{throw Error('fixture read failure')}}),'fixture read failure'));
+ await check('非法主備份形狀拒絕',async()=>bad(()=>exp({read:async()=>({main:original})}),'invalid stored checkpoint pair'));
+ await check('一次唯讀快照且不呼叫寫入',async()=>{let reads=0;const r=await exp({read:async()=>{reads++;return {main:original,backup:null}},compareAndSwap:async()=>{throw Error('unexpected write')}});eq(reads,1);eq(r.json,original)});
+ await check('並行提交不改變已捕捉匯出快照',async()=>{const a=await init(),p=await a.read();let release;const gate=new Promise(r=>release=r);const pending=exp({read:async()=>{await gate;return p}});await submitResetCheckpoint(a,act,data,units);release();eq((await pending).json,original);eq((await openResetCheckpoint((await exp(a)).json,data,units)).sequence,1n)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
