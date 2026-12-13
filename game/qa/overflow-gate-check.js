@@ -1,0 +1,33 @@
+import {overflowGate} from '../src/equipment/overflow-gate.js?v=02770';
+import {claimOverflow,setItemLock} from '../src/equipment/inventory.js?v=02600';
+import {dismantleWithStatistics} from '../src/equipment/dismantle-statistics.js?v=02760';
+import {emptyAcquisitionStats,acquireVictoryRewards} from '../src/equipment/acquisition.js?v=02630';
+import {previewSupply} from '../src/equipment/shop.js?v=02670';
+export function overflowGateChecks(data,units){
+ const results=[];const check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(`${JSON.stringify(a)} != ${JSON.stringify(b)}`)};const bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const item=(id,kind='bag')=>({id,name:id,quality:'normal',category:'light',level:'1',core:{kind:data.pools.armor.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:0,locked:false,location:{kind}});
+ const a=item('a'),b=item('b','overflow'),c=item('c','overflow'),gate=xs=>overflowGate(xs,data,units),expected=n=>({overflowCount:n,blocksNewBattle:n>0,blocksShop:n>0,blocksCraft:n>0});
+ check('初始無限制',()=>eq(gate([]),expected(0)));
+ check('背包不阻擋',()=>eq(gate([a]),expected(0)));
+ check('單件暫存全部阻擋',()=>eq(gate([b]),expected(1)));
+ check('多件暫存精確計數',()=>eq(gate([a,b,c]),expected(2)));
+ check('鎖定暫存仍阻擋',()=>eq(gate(setItemLock([b],'b',true,data,units,false)),expected(1)));
+ check('部分領取仍阻擋',()=>eq(gate(claimOverflow([b,c],['b'],data,units,false)),expected(1)));
+ check('全領取解除限制',()=>eq(gate(claimOverflow([b,c],['b','c'],data,units,false)),expected(0)));
+ check('手動分解部分仍阻擋',()=>eq(gate(dismantleWithStatistics([b,c],['b'],'0',emptyAcquisitionStats(),data,units,{confirmed:true,unlocked:true,inBattle:false}).items),expected(1)));
+ check('手動分解最後一件解除',()=>eq(gate(dismantleWithStatistics([b],['b'],'0',emptyAcquisitionStats(),data,units,{confirmed:true,unlocked:true,inBattle:false}).items),expected(0)));
+ const full=Array.from({length:2000},(_,i)=>item('bag'+i));
+ check('滿包不等於暫存限制',()=>eq(gate(full),expected(0)));
+ check('滿包加暫存阻擋',()=>eq(gate([...full,b]),expected(1)));
+ check('滿包領取失敗仍阻擋',()=>{const xs=[...full,b];bad(()=>claimOverflow(xs,['b'],data,units,false));eq(gate(xs),expected(1))});
+ check('取得溢出後阻擋',()=>{const r=acquireVictoryRewards(full,[a],'0',emptyAcquisitionStats(),[],data,units,{victory:true,inBattle:false,unlocked:true});eq(gate(r.items),expected(1));eq(r.blocksNewBattle,true)});
+ check('商店既有預覽一致',()=>{const r=previewSupply([b],data,units,{kind:'shop',wave:'50',gold:'999999',stones:'100',quantity:'1',inBattle:false});eq(r.blockedByOverflow,gate([b]).blocksShop);eq(r.eligible,false)});
+ check('製作既有預覽一致',()=>{const r=previewSupply([b],data,units,{kind:'craft',wave:'50',gold:'999999',stones:'100',quantity:'1',inBattle:false});eq(r.blockedByOverflow,gate([b]).blocksCraft);eq(r.eligible,false)});
+ check('清空不代表其他條件合法',()=>{eq(gate([]),expected(0));eq(previewSupply([],data,units,{kind:'shop',wave:'0',gold:'0',stones:'0',quantity:'1',inBattle:false}).eligible,false)});
+ check('重複實體拒絕',()=>bad(()=>gate([b,b])));
+ check('非法位置拒絕',()=>bad(()=>gate([item('bad','unknown')])));
+ check('非法清單拒絕',()=>bad(()=>gate(null)));
+ check('唯讀且結果獨立',()=>{const xs=[a,b],before=JSON.stringify(xs);const r=gate(xs);r.overflowCount=0;eq(gate(xs),expected(1));eq(JSON.stringify(xs),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
