@@ -1,0 +1,1 @@
+import fs from 'node:fs';import {rebirthDiscoveryChecks} from '../game/qa/rebirth-discovery-check.js';const read=p=>JSON.parse(fs.readFileSync(new URL(p,import.meta.url),'utf8'));const r=rebirthDiscoveryChecks(read('../game/data/equipment.json'),read('../game/data/initial.json').units);console.log(JSON.stringify(r,null,2));if(r.failed)process.exitCode=1;

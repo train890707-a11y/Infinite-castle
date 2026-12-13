@@ -1,0 +1,31 @@
+import {acquireRebirthVictory} from '../src/equipment/rebirth-discovery.js?v=02820';
+import {emptyAcquisitionStats} from '../src/equipment/acquisition.js?v=02630';
+import {specialCatalog} from '../src/equipment/catalog.js?v=02690';
+import {createEquipmentItem} from '../src/equipment/item.js?v=02590';
+export function rebirthDiscoveryChecks(data,units){
+ const results=[],check=(name,f)=>{try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}},eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('mismatch')},bad=f=>{try{f()}catch{return}throw Error('expected rejection')};
+ const make=id=>createEquipmentItem(data,units,{id,quality:'normal',source:'QA',acquiredAt:0,draws:[.3,0,.5]});
+ const ts=data.specialTemplates,t=ts[0],u=ts[1];const special=(t,id)=>{const c=data.categories.find(c=>c.id===t.category),q=data.qualities.find(q=>q.id===t.quality);return {...make(id),quality:t.quality,category:t.category,name:t.name,templateId:t.id,intrinsicText:t.intrinsicText,core:{kind:t.core,ratio:1},extras:data.pools[c.slot].extra.slice(0,q.extraCount).map(kind=>({kind,ratio:1}))}};
+ const s=special(t,'s'),b=special(u,'b'),a=make('a');const run=({items=[],incoming=[s],stones='0',stats=emptyAcquisitionStats(),selected=[],shared=[],opts={}}={})=>acquireRebirthVictory(items,incoming,stones,stats,selected,shared,data,units,{roundHighestCleared:'20',victory:true,inBattle:false,...opts});
+ check('重生實際取得共享登錄',()=>eq(run().sharedDiscoveries,[t.id]));
+ check('主圖鑑既有發現保留',()=>eq(run({shared:[u.id]}).sharedDiscoveries,[u.id,t.id]));
+ check('重複發現不重複登錄',()=>eq(run({shared:[t.id]}).sharedDiscoveries,[t.id]));
+ check('同批兩模板',()=>eq(run({incoming:[s,b]}).sharedDiscoveries,[t.id,u.id]));
+ check('同批相同模板',()=>eq(run({incoming:[s,{...s,id:'s2'}]}).sharedDiscoveries,[t.id]));
+ check('一般裝備不登錄',()=>eq(run({incoming:[a]}).sharedDiscoveries,[]));
+ check('空批保留共享',()=>eq(run({incoming:[],shared:[u.id]}).sharedDiscoveries,[u.id]));
+ check('先登錄後自動分解',()=>{const r=run({selected:[t.quality]});eq(r.sharedDiscoveries,[t.id]);eq(r.items,[]);eq(r.stones,t.quality==='legendary'?'20':'40')});
+ check('本輪W19不自動分解',()=>{const r=run({selected:[t.quality],opts:{roundHighestCleared:'19',unlocked:true}});eq(r.items.length,1);eq(r.sharedDiscoveries,[t.id])});
+ check('共享發現不授予實物或統計',()=>{const r=run({incoming:[],shared:[t.id]});eq(r.items,[]);eq(r.stats,emptyAcquisitionStats())});
+ check('本輪特殊取得統計獨立',()=>{const r=run({shared:[u.id]});eq(r.stats.special,{[t.id]:'1'});eq(r.stats.discovered,[t.id])});
+ check('共享紀錄可供既有圖鑑揭露',()=>eq(specialCatalog(data,units,run().sharedDiscoveries,{unlocked:true}).entries[0].name,t.name));
+ check('共享紀錄不改圖鑑未解鎖',()=>eq(specialCatalog(data,units,run().sharedDiscoveries,{unlocked:false}).entries,[]));
+ check('非勝利拒絕',()=>bad(()=>run({opts:{victory:false}})));
+ check('戰鬥中拒絕',()=>bad(()=>run({opts:{inBattle:true}})));
+ check('非法本輪進度拒絕',()=>bad(()=>run({opts:{roundHighestCleared:'-1'}})));
+ check('非法共享紀錄拒絕',()=>{for(const shared of [null,['unknown'],[t.id,t.id]])bad(()=>run({shared}))});
+ check('重複實體拒絕',()=>bad(()=>run({incoming:[s,s]})));
+ check('既有暫存拒絕',()=>bad(()=>run({items:[{...a,location:{kind:'overflow'}}]})));
+ check('成功失敗均不改輸入',()=>{const shared=[u.id],stats=emptyAcquisitionStats(),before=JSON.stringify([shared,stats,s]);const r=run({shared,stats});r.sharedDiscoveries.length=0;r.stats.discovered.length=0;bad(()=>run({shared,stats,incoming:[s,s]}));eq(JSON.stringify([shared,stats,s]),before)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
