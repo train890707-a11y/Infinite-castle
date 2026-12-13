@@ -1,0 +1,31 @@
+import {observeResetSaveFailures} from '../src/equipment/reset-save-warning.js?v=021040';
+import {createResetCheckpointAdapter} from '../src/equipment/reset-checkpoint-adapter.js?v=02950';
+import {submitResetCheckpoint} from '../src/equipment/reset-checkpoint-persist.js?v=02950';
+import {sealResetCheckpoint} from '../src/equipment/reset-checkpoint-integrity.js?v=02910';
+import {createResetSession} from '../src/equipment/reset-session.js?v=02890';
+export async function resetSaveWarningChecks(data,config){
+ const units=config.units,results=[],u='CHR001',v='FAC01';
+ const eq=(a,b)=>{if(a!==b)throw Error('unexpected value')};
+ const check=async(name,f)=>{try{await f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}};
+ const bad=async(f,error)=>{try{await f()}catch(e){if(error)eq(e,error);return}throw Error('expected rejection')};
+ const account={owned:[u,v],levels:{[u]:30n,[v]:30n},spent:{[u]:571n,[v]:199n},gold:10n**100n,active:null,draft:null};
+ const initial=await sealResetCheckpoint(createResetSession(account,[],data,units).exportCheckpoint(),data,units);
+ const create=async()=>{const a=createResetCheckpointAdapter();await a.compareAndSwap(await a.read(),{main:initial,backup:null});return a};
+ const act={operationId:'a',expectedSequence:0n,unitId:u,inBattle:false};
+ const submit=(o,r=act)=>submitResetCheckpoint(o.adapter,r,data,units);
+ const fail=Error('fixture write failure');
+ const same=async(a,p)=>{const q=await a.read();eq(q.main,p.main);eq(q.backup,p.backup)};
+ await check('初始無寫入警告',async()=>{const o=observeResetSaveFailures(await create());eq(o.snapshot().failed,false);eq(o.snapshot().warning,null)});
+ await check('成功提交不產生警告',async()=>{const a=await create(),o=observeResetSaveFailures(a),r=await submit(o);eq(r.sequence,1n);eq(o.snapshot().failed,false);eq((await a.read()).main,r.sealed)});
+ await check('寫入拒絕原樣傳遞並警告',async()=>{const a=await create(),o=observeResetSaveFailures({...a,compareAndSwap:async()=>{throw fail}});await bad(()=>submit(o),fail);eq(o.snapshot().failed,true);eq(o.snapshot().warning.includes('進度可能未儲存'),true)});
+ await check('失敗不自動重試或改動主備份',async()=>{const a=await create(),p=await a.read();let n=0;const o=observeResetSaveFailures({...a,compareAndSwap:async()=>{n++;throw fail}});await bad(()=>submit(o),fail);eq(n,1);await same(a,p)});
+ await check('讀取及重複查詢不清除警告',async()=>{const a=await create(),o=observeResetSaveFailures({...a,compareAndSwap:async()=>{throw fail}});await bad(()=>submit(o),fail);await o.adapter.read();eq(o.snapshot().failed,true);eq(o.snapshot().failed,true)});
+ await check('公開警告快照不可修改內部狀態',async()=>{const a=await create(),o=observeResetSaveFailures({...a,compareAndSwap:async()=>{throw fail}});await bad(()=>submit(o),fail);const s=o.snapshot();s.failed=false;s.warning=null;eq(o.snapshot().failed,true)});
+ await check('合法性拒絕不誤報寫入失敗',async()=>{const a=await create(),o=observeResetSaveFailures(a),p=await a.read();await bad(()=>submit(o,{...act,inBattle:true}));eq(o.snapshot().failed,false);await same(a,p)});
+ await check('讀取錯誤原樣傳遞不冒充寫入錯誤',async()=>{const o=observeResetSaveFailures({read:async()=>{throw fail}});await bad(()=>submit(o),fail);eq(o.snapshot().failed,false)});
+ await check('同步寫入例外亦保留警告',async()=>{const a=await create(),o=observeResetSaveFailures({...a,compareAndSwap(){throw fail}});await bad(()=>submit(o),fail);eq(o.snapshot().failed,true)});
+ await check('後續成功不強制停止亦不擅自清除警告',async()=>{const a=await create();let reject=true;const o=observeResetSaveFailures({...a,compareAndSwap:async(...args)=>{if(reject)throw fail;return a.compareAndSwap(...args)}});await bad(()=>submit(o),fail);reject=false;eq((await submit(o)).sequence,1n);eq(o.snapshot().failed,true)});
+ await check('獨立實例警告互不影響',async()=>{const a=await create(),b=await create(),o=observeResetSaveFailures({...a,compareAndSwap:async()=>{throw fail}}),q=observeResetSaveFailures(b);await bad(()=>submit(o),fail);eq(q.snapshot().failed,false);eq((await submit(q)).sequence,1n);eq(o.snapshot().failed,true)});
+ await check('競態拒絕保留警告且只成功一次',async()=>{const a=await create(),o=observeResetSaveFailures(a),r=await Promise.allSettled([submit(o),submit(o,{...act,operationId:'b',unitId:v})]);eq(r.filter(x=>x.status==='fulfilled').length,1);eq(o.snapshot().failed,true);eq((await a.read()).backup,initial)});
+ const failed=results.filter(x=>!x.pass).length;return {passed:results.length-failed,failed,results};
+}
