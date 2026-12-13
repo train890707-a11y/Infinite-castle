@@ -248,3 +248,6 @@ W1、B006 一隻、MP0、金幣0、空隊。15980ms MP47.94；16000ms x≈60 生
 
 ## V0.2.72
 Read-only acquisition and recorded dismantling statistics, exact decimal totals, six quality counts, source counts, special acquisition total and historical highest level. No new transaction counters, rewards, UI or save integration.
+
+## V0.2.73
+- 基礎掉落與品質機率公開查詢：五來源、三品質池、首通保證；不公開 Wave 成長、特殊池及個別機率。不接正式 UI 或存檔。

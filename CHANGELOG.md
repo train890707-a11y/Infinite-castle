@@ -322,3 +322,6 @@ Dot 正式發布前隔離 Chrome 發現格4殭屍與格12水晶魔像在同一 x
 
 ## V0.2.72
 Read-only acquisition and recorded dismantling statistics, exact decimal totals, six quality counts, source counts, special acquisition total and historical highest level. No new transaction counters, rewards, UI or save integration.
+
+## V0.2.73
+- 基礎掉落與品質機率公開查詢：五來源、三品質池、首通保證；不公開 Wave 成長、特殊池及個別機率。不接正式 UI 或存檔。
