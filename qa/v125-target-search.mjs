@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {referenceTarget,scanTarget,fixedCases,runTargetChecks} from '../game/qa/target-search.js';
+const results=[];function check(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+const expected=[-1,-1,1,1,1,0];
+for(const [i,[name,x,arr]] of fixedCases().entries())check(name,()=>{const before=JSON.stringify(arr),a=referenceTarget(x,arr),b=scanTarget(x,arr);assert.equal(a,b);if(i<expected.length)assert.equal(arr.indexOf(b),expected[i]);assert.equal(JSON.stringify(arr),before)});
+check('seeded differential, 0 through 40 enemies',()=>{let s=124;const rnd=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s};for(let n=0;n<=40;n++)for(let trial=0;trial<100;trial++){const x=rnd()%101,arr=Array.from({length:n},(_,i)=>({id:i+1,x:rnd()%101,hp:rnd()%5?100:0,template:{kind:['G','F','S'][rnd()%3],boss:rnd()%7===0}}));const before=JSON.stringify(arr);assert.equal(scanTarget(x,arr),referenceTarget(x,arr));assert.equal(JSON.stringify(arr),before)}});
+check('fresh state after death, movement and new target',()=>{const a={id:1,x:40,hp:1,template:{kind:'G'}},b={id:2,x:45,hp:1,template:{kind:'S'}},arr=[a,b];assert.equal(scanTarget(50,arr),a);a.hp=0;assert.equal(scanTarget(50,arr),b);b.x=71;assert.equal(scanTarget(50,arr),undefined);a.hp=1;a.x=70;assert.equal(scanTarget(50,arr),a)});
+check('reference anchored in actual attack source',()=>{const src=fs.readFileSync('game/src/battle/attacks.js','utf8');assert.ok(src.includes("if(u.id==='FAC09'){const e=enemies.filter(e=>e.hp>0&&['G','S'].includes(e.template.kind)&&!e.template.boss&&Math.abs(e.x-u.x)<=20).sort((a,b)=>a.x-b.x||a.id-b.id)[0]"))});
+check('repeatable browser result and isolation',()=>{assert.equal(runTargetChecks().status,'PASS');assert.deepEqual(runTargetChecks(),runTargetChecks());for(const f of ['game/index.html','game/qa/index.html','game/qa/ui.js','game/qa/engine.js','game/qa/store.js','game/src/battle/attacks.js'])assert.doesNotMatch(fs.readFileSync(f,'utf8'),/target-search|scanTarget/);assert.doesNotMatch(fs.readFileSync('game/qa/target-search.js','utf8'),/localStorage|indexedDB|sessionStorage/)});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
