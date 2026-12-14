@@ -498,3 +498,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.117 — 隔離數值工具分段計算（候選）
 依決策369/374，將既有精確BigInt批量成本工具拆成有界段落，累計與原公式一致；原工具1000項上限、玩家1/10批量及MP限制不變。僅獨立QA，分段大小為測試參數，不接玩家交易或存檔。
+
+
+## V0.2.118 — 隔離 Canvas 解析度管理（候選）
+依決策359/374，獨立QA沿用既有DPR上限3與四捨五入比例，僅在 backing 尺寸變動時寫入Canvas寬高；同尺寸保留像素，以原生畫布驗證。不接正式繪圖、戰鬥、存檔或自動品質門檻。
