@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {numbers} from '../game/src/utils/numbers.js';
+import {upgrades} from '../game/src/core/upgrades.js';
+import {createUpgradeCostCache} from '../game/qa/upgrade-cost-cache.js';
+const results=[];function check(name,f){try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+const u=upgrades(numbers());
+check('初始空與清除統計',()=>{const c=createUpgradeCostCache({capacity:2});const empty={capacity:2,size:0,hits:0,misses:0,evictions:0};assert.deepEqual(c.snapshot(),empty);c.cost('CHR001',1n);c.cost('CHR001',1n);assert.deepEqual(c.clear(),empty);assert.deepEqual(c.snapshot(),empty)});
+check('合法輸入正規化及重複命中',()=>{const c=createUpgradeCostCache();for(const l of [1n,'1',1])assert.equal(c.cost('CHR001',l),100n);assert.equal(c.snapshot().hits,2);assert.equal(c.snapshot().misses,1)});
+check('角色設施據點所有合法ID與批量等於原公式',()=>{const c=createUpgradeCostCache();for(const id of Object.keys(u.costs))for(const l of [1n,21n,499n])for(const n of [1,10])assert.equal(c.cost(id,l,n),u.cost(id,l,n));assert.ok(c.snapshot().size<=128)});
+check('等級、批量及ID隔離',()=>{const c=createUpgradeCostCache();for(const [id,l,n] of [['CHR001',1n,1],['CHR001',2n,1],['CHR001',1n,10],['CHR002',1n,1],['FAC01',1n,1]])assert.equal(c.cost(id,l,n),u.cost(id,l,n));assert.equal(c.snapshot().misses,5);assert.equal(c.snapshot().hits,0)});
+check('百位數及三百位數等級精確BigInt',()=>{const c=createUpgradeCostCache();for(const l of [10n**100n+456n,10n**300n+1n]){const v=c.cost('FAC15',l,10);assert.equal(v,u.cost('FAC15',l,10));assert.equal(c.cost('FAC15',l.toString(),10),v);assert.equal(typeof v,'bigint')}assert.equal(c.snapshot().hits,2)});
+check('非法ID、批量、等級不污染快取',()=>{const c=createUpgradeCostCache();c.cost('CHR001',1n);const s=c.snapshot();for(const args of [['bad',1n,1],['__proto__',1n,1],['CHR001',1n,2],['CHR001',1n,'1'],['CHR001',0n,1],['CHR001',-1n,1],['CHR001','01',1],['CHR001',1.5,1],['CHR001',Number.MAX_SAFE_INTEGER+1,1],['CHR001',null,1]])assert.throws(()=>c.cost(...args));assert.deepEqual(c.snapshot(),s)});
+check('MP既有上限邊界及無效查詢不快取',()=>{const c=createUpgradeCostCache();assert.equal(c.cost('mp',4999n,1),u.cost('mp',4999n,1));assert.equal(c.cost('mp',4990n,10),u.cost('mp',4990n,10));const s=c.snapshot();for(const [l,n] of [[5000n,1],[4991n,10]])assert.throws(()=>c.cost('mp',l,n));assert.deepEqual(c.snapshot(),s)});
+check('容量有界及最近使用淘汰',()=>{const c=createUpgradeCostCache({capacity:2});c.cost('CHR001',1n);c.cost('CHR001',2n);c.cost('CHR001',1n);c.cost('CHR001',3n);c.cost('CHR001',1n);c.cost('CHR001',2n);assert.deepEqual(c.snapshot(),{capacity:2,size:2,hits:2,misses:4,evictions:2})});
+check('實例隔離與無玩家交易、快照副本',()=>{const a=createUpgradeCostCache(),b=createUpgradeCostCache(),l=u.initial(),s=u.invested(),before=Object.entries(l);const cost=a.cost('CHR001',l.CHR001,10);const buy=u.buy(l,s,cost,'CHR001',10);assert.equal(buy.gold,0n);assert.equal(buy.spent.CHR001,cost);assert.deepEqual(Object.entries(l),before);assert.equal(s.CHR001,0n);assert.equal(b.snapshot().size,0);a.snapshot().size=99;assert.equal(a.snapshot().size,1)});
+check('非法容量拒絕',()=>{for(const capacity of [0,-1,1.5,Infinity,'2'])assert.throws(()=>createUpgradeCostCache({capacity}))});
+check('瀏覽器固定序列及拒絕前後統計',()=>{const c=createUpgradeCostCache({capacity:4});for(const [id,l,n] of [['CHR001','1',1],['CHR001','1',1],['CHR001','1',10],['FAC01','1',1],['mp','4990',10],['CHR001','1',1],['CHR001','1'+'0'.repeat(100),10],['CHR001','1',10]])assert.equal(c.cost(id,l,n),u.cost(id,BigInt(l),n));assert.deepEqual(c.snapshot(),{capacity:4,size:4,hits:2,misses:6,evictions:2})});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
