@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V0.2.115 裝備列局部更新 QA</title><style>body{font:16px system-ui;max-width:900px;margin:auto;padding:16px}li{overflow-wrap:anywhere}button{font:inherit;padding:6px}pre{white-space:pre-wrap}</style></head><body><h1>V0.2.115 裝備列局部更新 QA</h1><p>僅合成2000件裝備，初始分批50列。切換兩個已驗證的記憶體快照，僅更新改變的可見欄位，不操作玩家背包。</p><button id="start" disabled>開始分批渲染</button> <button id="variant" disabled>套用變動快照</button> <button id="same" disabled>重套目前快照</button> <button id="restore" disabled>還原初始快照</button><pre id="stats" role="status"></pre><ol id="rows"></ol><script type="module">
+import {createBagBatch} from './bag-batch.js?v=021140';
+import {createBagRowView} from './bag-row-view.js?v=021150';
+import {browseBag} from '../src/equipment/browse.js?v=02680';
+const $=id=>document.getElementById(id);
+try{
+ const read=async p=>{const r=await fetch(p);if(!r.ok)throw Error('data fetch failed');return r.json()};const data=await read('../data/equipment.json'),{units}=await read('../data/initial.json');const c=data.categories.find(x=>x.id==='light'),pool=data.pools[c.slot];
+ const base=Array.from({length:2000},(_,i)=>({id:'qa-'+i,name:'QA裝備 '+i,quality:'normal',category:c.id,level:'1',core:{kind:pool.core[0],ratio:1},extras:[],templateId:null,intrinsicText:null,source:'QA',acquiredAt:i,locked:i%100===0,location:{kind:'bag'}}));
+ const variant=structuredClone(base);variant[1999].level='2';variant[1999].locked=true;variant[1000].name='QA裝備 1000（變動）';
+ const projections={base:browseBag(base,data,units),variant:browseBag(variant,data,units)},view=createBagRowView($('rows'));let current='base';
+ const show=r=>{$('stats').textContent=JSON.stringify(r)};
+ const batch=createBagBatch({request:f=>requestAnimationFrame(f),cancel:id=>cancelAnimationFrame(id),clear:view.clear,append:view.append,update:r=>{show({phase:'batch',...r});const ready=!r.active&&r.rendered===2000;for(const id of ['variant','same','restore'])$(id).disabled=!ready}});
+ $('start').onclick=()=>{current='base';batch.start(projections.base)};
+ const apply=key=>{const r=batch.snapshot();if(r.active||r.rendered!==2000)return;const patch=view.update(projections[key]);current=key;show({phase:'patch',projection:key,...patch})};
+ $('variant').onclick=()=>apply('variant');$('same').onclick=()=>apply(current);$('restore').onclick=()=>apply('base');$('start').disabled=false;
+ window.addEventListener('pagehide',()=>batch.cancel());
+}catch(e){$('stats').textContent='FAIL '+e.message}
+</script></body></html>
