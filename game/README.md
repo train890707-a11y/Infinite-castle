@@ -428,3 +428,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.118 — 隔離 Canvas 解析度管理（候選）
 依決策359/374，獨立QA沿用既有DPR上限3與四捨五入比例，僅在 backing 尺寸變動時寫入Canvas寬高；同尺寸保留像素，以原生畫布驗證。不接正式繪圖、戰鬥、存檔或自動品質門檻。
+
+
+## V0.2.119 — 隔離戰鬥 Canvas 解析度接入（候選）
+依決策359/374，將已驗證的解析度管理接入獨立戰鬥QA繪圖；保持原DPR上限3、前線高度、繪圖座標及每次清除重繪，僅尺寸實際改變才重設backing。無正式玩家繪圖、戰鬥規則、存檔或自動畫質門檻變更。
