@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>V0.2.124 屬性成長快取 QA</title><style>body{font:16px system-ui;max-width:900px;margin:auto;padding:16px}button{font:inherit;padding:6px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><h1>V0.2.124 屬性成長快取 QA</h1><p>僅合成角色／設施等級查詢，使用既有成長倍率，不讀寫存檔、不接戰鬥、不新增上限。</p><button id="run" disabled>執行固定驗收</button> <button id="clear" disabled>清空</button><pre id="result" role="status"></pre><script type="module">
+import {createAttributeGrowthCache} from './attribute-growth-cache.js?v=021240';
+import {growth} from '../src/core/upgrades.js';
+const $=id=>document.getElementById(id),c=createAttributeGrowthCache(),show=x=>$('result').textContent=JSON.stringify(x,null,2);
+$('run').onclick=()=>{c.clear();const initial=c.snapshot(),steps=[],rejected=[];try{
+ for(const [id,l] of [['CHR001','1'],['CHR001',1],['FAC01','5'],['CHR001','2'],['FAC01',5],['CHR001',2n],['CHR001','1'],['CHR001','100000000000000000000'],['CHR001','100000000000000000001'],['CHR001','100000000000000000001']]){
+  const value=c.factor(id,l),expected=growth({[id]:BigInt(l)}).g(id);if(!Object.is(value,expected))throw Error('formula mismatch');steps.push({id,level:String(l),value,expected,...c.snapshot()});
+ }
+ const before=c.snapshot();for(const [id,l] of [['bad',1],['mp',1],['CHR001',0],['CHR001',1.5],['CHR001','01']]){let denied=false;try{c.factor(id,l)}catch(e){denied=true;rejected.push({id,level:String(l),error:e.message})}if(!denied)throw Error('invalid accepted')}
+ const after=c.snapshot();if(JSON.stringify(before)!==JSON.stringify(after)||JSON.stringify(after)!==JSON.stringify({size:2,hits:4,computations:6,updates:4}))throw Error('accounting mismatch');show({status:'PASS',initial,steps,rejected,before,after});
+}catch(e){show({status:'FAIL',error:e.message,steps})}};
+$('clear').onclick=()=>show({status:'CLEARED',...c.clear()});$('run').disabled=$('clear').disabled=false;
+</script></body></html>
