@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {numbers} from '../game/src/utils/numbers.js';
+import {upgrades} from '../game/src/core/upgrades.js';
+import {createUpgradeCostCache} from '../game/qa/upgrade-cost-cache.js';
+import {createSegmentedCost} from '../game/qa/segmented-cost.js';
+const n=numbers(),u=upgrades(n),results=[];
+function check(name,f){try{f();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+function drain(job){const sizes=[];let s=job.snapshot();while(s.status==='running'){const before=s.processed;s=job.step();sizes.push(s.processed-before)}return {s,sizes}}
+check('初始及未開始單段不改狀態',()=>{const j=createSegmentedCost();const s={status:'idle',count:0,processed:0,segments:0,partial:0n,result:null};assert.deepEqual(j.snapshot(),s);assert.deepEqual(j.step(),s);assert.deepEqual(j.cancel(),s)});
+check('103項分為50/50/3且每段累計精確',()=>{const j=createSegmentedCost();const x={level:21n,count:103n,a:100n};assert.equal(j.start(x).result,null);for(const p of [50,100,103]){const s=j.step();assert.equal(s.processed,p);assert.equal(s.partial,n.batchCost(x.level,BigInt(p),x.a));assert.equal(s.result,p===103?s.partial:null)}assert.equal(j.snapshot().segments,3);assert.deepEqual(j.step(),j.snapshot())});
+check('原工具1000項上限保留',()=>{const j=createSegmentedCost();j.start({level:1n,count:1000n,a:180n});const {s,sizes}=drain(j);assert.deepEqual(sizes,Array(20).fill(50));assert.equal(s.result,n.batchCost(1n,1000n,180n));assert.throws(()=>j.start({level:1n,count:1001n,a:180n}));assert.deepEqual(j.snapshot(),s)});
+check('10^100及10^300等級精確且不轉浮點',()=>{for(const level of [10n**100n,10n**300n+456n]){const j=createSegmentedCost({segmentSize:3});j.start({level,count:10n,a:100n});const {s,sizes}=drain(j);assert.deepEqual(sizes,[3,3,3,1]);assert.equal(s.result,n.batchCost(level,10n,100n));assert.equal(typeof s.result,'bigint')}});
+check('所有既有合法升級ID、1/10批量與原公式及快取一致',()=>{const cache=createUpgradeCostCache();for(const [id,a] of Object.entries(u.costs))for(const count of [1,10]){const level=id==='mp'?4990n:21n,j=createSegmentedCost({segmentSize:3});j.start({level,count,a});const {s}=drain(j);assert.equal(s.result,u.cost(id,level,count));assert.equal(s.result,cache.cost(id,level,count))}});
+check('分段大小1/3/50/1000均等價，分母及零係數保留',()=>{for(const segmentSize of [1,3,50,1000])for(const a of [0n,137n]){const j=createSegmentedCost({segmentSize});j.start({level:9n,count:103n,a,b:7n});const {s}=drain(j);assert.equal(s.result,n.batchCost(9n,103n,a,7n))}});
+check('合法零項完成且零成本',()=>{const j=createSegmentedCost();const s=j.start({level:1,count:0,a:100});assert.deepEqual(s,{status:'complete',count:0,processed:0,segments:0,partial:0n,result:0n});assert.deepEqual(j.step(),s)});
+check('非法資料拒絕且不改進行中狀態',()=>{const j=createSegmentedCost();const x={level:1n,count:103n,a:100n};j.start(x);const s=j.step();for(const invalid of [{level:0},{level:'01'},{level:Number.MAX_SAFE_INTEGER+1},{count:-1},{count:1.5},{count:1001},{count:'01'},{a:-1},{a:null},{b:0},{b:-1}]){assert.throws(()=>j.start({...x,...invalid}));assert.deepEqual(j.snapshot(),s)}});
+check('取消凍結且不交付部分結果，重開從零開始',()=>{const j=createSegmentedCost();const x={level:1n,count:103n,a:100n};j.start(x);const s=j.step(),c=j.cancel();assert.equal(c.status,'cancelled');assert.equal(c.partial,s.partial);assert.equal(c.result,null);assert.deepEqual(j.step(),c);assert.deepEqual(j.cancel(),c);assert.equal(j.start(x).processed,0);assert.equal(drain(j).s.result,n.batchCost(1n,103n,100n))});
+check('實例、輸入及回傳快照隔離',()=>{const j=createSegmentedCost(),k=createSegmentedCost();const x={level:1n,count:103n,a:100n};const s=j.start(x);s.processed=99;x.count=0;assert.equal(j.step().processed,50);assert.equal(k.snapshot().status,'idle');assert.equal(drain(j).s.result,n.batchCost(1n,103n,100n))});
+check('非法分段參數拒絕',()=>{for(const segmentSize of [0,-1,1.5,1001,Infinity,'50'])assert.throws(()=>createSegmentedCost({segmentSize}))});
+const failed=results.filter(x=>!x.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
