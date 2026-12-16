@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>V0.2.177 B10 修正 戰鬥暫停與繼續試玩</title>
+  <title>V0.2.178 重建候選｜戰鬥結算詳情</title>
   <style>
     :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#f3f4f6}
     *{box-sizing:border-box}body{margin:0;padding:12px;min-height:100vh;background:linear-gradient(145deg,#0b1220,#17253a)}
@@ -18,11 +18,16 @@
     .result h2{margin:0 0 8px}.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{padding:10px;border-radius:8px;background:#0f172a}.metric small{display:block;color:#94a3b8}.metric strong{display:block;margin-top:3px;font-size:1.1rem;overflow-wrap:anywhere}
     .effects-simple .battlefield{box-shadow:none}.effects-standard .battlefield{box-shadow:0 0 12px #60a5fa33}.effects-full .battlefield{box-shadow:0 0 22px #60a5fa66;border-color:#60a5fa}.damage-demo{display:inline-block;color:#fca5a5;font-weight:800;margin-left:10px}
     @media(min-width:760px){body{padding:20px}.battle-grid{grid-template-columns:1fr}.toolbar{justify-content:center}.panel{padding:16px}}
+    .result details{margin:12px 0;border:1px solid #475569;border-radius:9px}
+    .result summary{min-height:44px;padding:12px;color:#bae6fd;cursor:pointer;font-weight:650}
+    .result summary:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+    .result dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin:8px 12px 12px}
+    .result dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
   </style>
 </head>
 <body>
 <main id="app" class="effects-simple">
-  <div class="topbar"><div><div class="eyebrow">INFINITE CASTLE · ISOLATED PLAY PREVIEW</div><h1>普通民宅｜Wave 1 戰鬥</h1></div><div id="phase" class="phase" role="status">戰前準備</div></div>
+  <div class="topbar"><div><div class="eyebrow">INFINITE CASTLE · ISOLATED PLAY PREVIEW · V0.2.178</div><h1>普通民宅｜Wave 1 戰鬥</h1></div><div id="phase" class="phase" role="status">戰前準備</div></div>
   <p class="note">使用現有 QA 戰鬥引擎與初始部署，可實際推進 Wave 1、使用可用技能、暫停及繼續。視覺設定及退出收據按分頁獨立保存；同分頁刷新保留資料但不恢復戰鬥，複製／新開分頁不共用。不會讀取或修改正式玩家存檔、資產或進度。</p>
   <section class="panel" id="ready-panel">
     <p>初始配置：魔法師學徒、聖騎士、封印師及魔導砲。戰鬥開始前有正式規格所列的 3 秒準備倒數。</p>
@@ -59,6 +64,6 @@
 <section id="exit-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="exit-title">
   <div class="dialog"><h2 id="exit-title">確認退出戰鬥？</h2><p>退出後本場判敗、停止後續自動戰鬥，已合法取得的擊殺金幣保留。這次只會寫入 QA 預覽結算紀錄，不會發放到正式遊戲。</p><div class="actions"><button id="cancel-exit" class="primary" type="button">繼續留在暫停選單</button><button id="confirm-exit" class="danger" type="button">確認退出</button></div></div>
 </section>
-<script type="module" src="./battle-pause-shell.js?v=021771"></script>
+<script type="module" src="./battle-pause-shell.js?v=021771&amp;ui=021780"></script>
 </body>
 </html>

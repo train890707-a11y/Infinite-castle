@@ -1,5 +1,6 @@
 // Interface 011-029 (battle screen/pause), 111-128 (local visual settings),
 // technical 326-355 (IndexedDB isolation). This is a disposable QA player shell.
+import { settlement, settlementDetails } from './battle-settlement-details.js?v=021780';
 import { build } from './engine.js?v=02540qa';
 import { outcome } from '../src/battle/rewards.js?v=02540qa';
 import { mountBattleHud } from './battle-hud.js?v=021760';
@@ -306,8 +307,9 @@ export async function mountBattlePauseShell() {
     heading.textContent = receipt.outcome === 'win' ? '勝利' : '失敗／已退出';
     const p = document.createElement('p');
     p.textContent = receipt.reason === 'player-confirmed-exit' ? '已依確認退出本場；不再執行後續戰鬥。' : '本場已結束。以下為隔離 QA 預覽結算。';
+    const values = settlement(receipt);
     const grid = document.createElement('div'); grid.className = 'result-grid';
-    for (const [label, value] of [['Wave', receipt.wave], ['遊戲時間', `${(receipt.gameTimeMs / 1000).toFixed(2)} 秒`], ['已擊殺', receipt.killed], ['合法擊殺金幣（預覽）', receipt.earnedKillGold]]) {
+    for (const [label, value] of [['Wave', receipt.wave], ['遊戲時間', `${(receipt.gameTimeMs / 1000).toFixed(2)} 秒`], ['已擊殺', receipt.killed], ['合法擊殺金幣（預覽）', values.kill], ['金幣合計（預覽）', values.total], ['裝備件數', values.equipment]]) {
       const item = document.createElement('div'); item.className = 'metric';
       const small = document.createElement('small'); small.textContent = label;
       const strong = document.createElement('strong'); strong.textContent = String(value);
@@ -315,7 +317,9 @@ export async function mountBattlePauseShell() {
     }
     const again = document.createElement('button'); again.type = 'button'; again.className = 'primary'; again.textContent = '重新開始 Wave 1';
     again.addEventListener('click', () => resetForNewBattle());
-    root.append(heading, p, grid, again);
+    const details = settlementDetails(document, values);
+    root.append(heading, p, grid, details, again);
+    details.querySelector('summary').focus();
   }
   async function persistReceipt(receipt) {
     if (!receipt || receipt === lastPersisted) return;
@@ -370,7 +374,6 @@ export async function mountBattlePauseShell() {
     stopLoop(); phase = 'result';
     $('app').inert = false; closeOverlay('pause-overlay');
     draw(); await persistReceipt(s.result);
-    $('result').querySelector('button')?.focus();
   }
   async function tick() {
     if (!session || phase !== 'running') return;

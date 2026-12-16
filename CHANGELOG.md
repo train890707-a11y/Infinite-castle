@@ -742,3 +742,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.177 B10 修正 — QA 預覽分頁隔離
 修正戰鬥暫停測具跨分頁共用視覺設定與退出收據的問題。IndexedDB 資料依分頁 session ID 命名空間保存；同分頁刷新保留設定與收據但不恢復戰鬥；透過 BroadcastChannel 偵測複製分頁並分配新 ID；重置僅刪除目前分頁的設定與收據鍵。新增同分頁刷新、複製／新開分頁、同時啟動、舊共享鍵隔離及單分頁重置對照測試。此修正版仍為隔離候選，不正式發布。
+
+## V0.2.178 重建候選｜介面決策 029
+
+獨立 QA 的 battle-pause-shell.html 結算可用點擊、Enter 或空白鍵展開與折疊。金幣按收據分列擊殺、通關、首次通關，精確加總。現有收據未提供裝備件數。展開狀態不寫入存檔。

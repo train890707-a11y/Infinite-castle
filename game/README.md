@@ -668,3 +668,7 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.177 B10 修正（隔離候選）
 `battle-pause-shell.html` 的 QA 預覽設定與退出收據依分頁識別碼分開保存。同一分頁重新整理會保留這兩類資料，但不恢復進行中的戰鬥；複製分頁透過 BroadcastChannel 握手辨識複製的 sessionStorage ID 並改配新 ID；一般新分頁使用自己的 ID。重置只刪除目前分頁命名空間中的 `visual` 與 `last` 兩筆資料，不清空共用 object store，更不接觸正式玩家存檔。若瀏覽器不支援 BroadcastChannel，測具會停止載入以避免靜默退化成跨分頁共用。
+
+## V0.2.178 重建候選｜介面決策 029
+
+獨立 QA 的 battle-pause-shell.html 結算可用點擊、Enter 或空白鍵展開與折疊。金幣按收據分列擊殺、通關、首次通關，精確加總。現有收據未提供裝備件數。展開狀態不寫入存檔。
