@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {modeSelection,mountModeSelection} from '../game/qa/convenience-mode-selection.js';
+const results=[];function check(name,fn){try{fn();results.push({name,pass:true})}catch(e){results.push({name,pass:false,error:e.message})}}
+function fixture(p='prebattle',u=true,i='manual'){const buttons=Array.from({length:3},()=>{const b=new EventTarget();b.setAttribute=(k,v)=>b[k]=v;b.click=()=>b.dispatchEvent(new Event('click'));return b});const current={},output={};return {buttons,current,output,m:mountModeSelection({buttons,current,output},p,u,i)};}
+check('manual free',()=>assert.equal(modeSelection('prebattle',false,'manual').snapshot().current,'manual'));
+check('idle free',()=>assert.equal(modeSelection('prebattle',false,'manual').select('idle').current,'idle'));
+check('locked auto rejected',()=>assert.equal(modeSelection('prebattle',false,'idle').select('auto').current,'idle'));
+check('unlocked all modes',()=>{const m=modeSelection('prebattle',true,'manual');for(const x of ['auto','idle','manual'])assert.equal(m.select(x).current,x);});
+check('battle immutable for all initial modes',()=>{for(const x of ['manual','idle','auto']){const m=modeSelection('battle',true,x);for(const y of ['manual','idle','auto'])assert.equal(m.select(y).current,x);}});
+check('invalid fixture rejected',()=>{for(const a of [['bad',true,'manual'],['prebattle',null,'manual'],['battle',false,'auto'],['prebattle',true,'bad']])assert.throws(()=>modeSelection(...a),TypeError);});
+check('invalid selection rejected',()=>{const m=modeSelection('prebattle',true,'manual');for(const x of [null,1,'bad'])assert.equal(m.select(x).current,'manual');});
+check('native fixture controls synchronize',()=>{const f=fixture();for(const [i,label] of ['手動','完全放置','自動施法'].entries()){f.buttons[i].click();assert.equal(f.current.textContent,label);assert.deepEqual(JSON.parse(f.output.textContent),f.m.snapshot());assert.equal(f.buttons[i]['aria-pressed'],'true');}});
+check('locked control disabled and event rejected',()=>{const f=fixture('prebattle',false);assert.equal(f.buttons[2].disabled,true);f.buttons[2].click();assert.equal(f.m.snapshot().current,'manual');});
+check('battle hidden disabled and no changes',()=>{const f=fixture('battle',true,'auto');for(const b of f.buttons){assert.ok(b.hidden&&b.disabled);b.click();}assert.equal(f.current.textContent,'自動施法');});
+check('independent and dispose',()=>{const f=fixture(),g=fixture();f.buttons[2].click();assert.equal(g.m.snapshot().current,'manual');f.m.snapshot().allowed.pop();assert.equal(f.m.snapshot().allowed.length,3);f.m.dispose();f.m.dispose();f.buttons[0].click();assert.equal(f.m.snapshot().current,'auto');assert.ok(f.buttons.every(b=>b.disabled));});
+check('1000 deterministic explicit mode cases',()=>{let seed=174;const a=['manual','idle','auto'];for(let j=0;j<1000;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const p=seed&1?'battle':'prebattle',u=Boolean(seed&2),allowed=a.slice(0,u?3:2);let expected=allowed[(seed>>>8)%allowed.length];const m=modeSelection(p,u,expected);for(let k=0;k<10;k++){const x=a[(seed>>>k)%3];if(p==='prebattle'&&allowed.includes(x))expected=x;assert.equal(m.select(x).current,expected);}}});
+check('standalone no production linkage',()=>{const h=fs.readFileSync('game/qa/convenience-mode-selection.html','utf8'),j=fs.readFileSync('game/qa/convenience-mode-selection.js','utf8');assert.match(h,/convenience-mode-selection\.js\?v=021740/);assert.doesNotMatch(j,/localStorage|indexedDB|sessionStorage|fetch\(|setInterval|setTimeout/);for(const p of ['game/index.html','game/qa/index.html','game/qa/ui.js','game/qa/store.js','game/qa/engine.js'])assert.doesNotMatch(fs.readFileSync(p,'utf8'),/convenience-mode-selection|mountModeSelection/);});
+const failed=results.filter(r=>!r.pass).length;console.log(JSON.stringify({passed:results.length-failed,failed,results},null,2));if(failed)process.exitCode=1;
