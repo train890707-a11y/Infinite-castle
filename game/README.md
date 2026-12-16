@@ -660,3 +660,11 @@ Read-only acquisition and recorded dismantling statistics, exact decimal totals,
 
 ## V0.2.176 — 戰鬥資訊 HUD QA（隔離玩家介面預覽）
 依介面決策011/012/026/027，呈現Wave／模式、HP與盾獨立百分比條及詳情、MP目前／最大、已擊殺／在場／未生成與遊戲時間／限時、目前金幣與本場已取得金幣。只讀取明示快照，不接實際戰鬥引擎、計時、收益或玩家存檔。
+
+
+## V0.2.177 — 隔離玩家式戰鬥、暫停與繼續預覽
+依介面011–029及技術架構326–355，沿用現有QA戰鬥引擎呈現普通Wave 1、3秒準備倒數、戰鬥HUD、技能操作、暫停／繼續與退出確認。只寫入獨立可拋棄IndexedDB `InfiniteCastlePlayerPreview177` 的視覺設定及本場預覽結算收據；不讀寫正式玩家存檔、資產或正式入口。
+
+
+## V0.2.177 B10 修正（隔離候選）
+`battle-pause-shell.html` 的 QA 預覽設定與退出收據依分頁識別碼分開保存。同一分頁重新整理會保留這兩類資料，但不恢復進行中的戰鬥；複製分頁透過 BroadcastChannel 握手辨識複製的 sessionStorage ID 並改配新 ID；一般新分頁使用自己的 ID。重置只刪除目前分頁命名空間中的 `visual` 與 `last` 兩筆資料，不清空共用 object store，更不接觸正式玩家存檔。若瀏覽器不支援 BroadcastChannel，測具會停止載入以避免靜默退化成跨分頁共用。

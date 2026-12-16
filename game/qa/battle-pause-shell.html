@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>V0.2.177 B10 修正 戰鬥暫停與繼續試玩</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#f3f4f6}
+    *{box-sizing:border-box}body{margin:0;padding:12px;min-height:100vh;background:linear-gradient(145deg,#0b1220,#17253a)}
+    main{width:min(100%,1120px);margin:auto}h1{font-size:clamp(1.2rem,3vw,1.8rem);margin:0 0 6px}.note{color:#cbd5e1;font-size:.9rem;line-height:1.5;margin:0 0 12px}
+    .topbar,.panel,.toolbar,.result,.status{border:1px solid #475569;border-radius:12px;background:#172337;padding:12px;margin-bottom:10px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.eyebrow{color:#93c5fd;font-size:.78rem;letter-spacing:.06em}.phase{border:1px solid #64748b;border-radius:999px;padding:5px 11px;font-weight:700}
+    .battle-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.battlefield{width:100%;display:block;min-height:180px;background:#101a2a;border:1px solid #34445d;border-radius:10px}
+    .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.toolbar button,.panel button,.overlay button,.result button{min-height:44px;padding:9px 15px;border:1px solid #64748b;border-radius:9px;background:#2c405b;color:#f8fafc;font:inherit;font-weight:650;cursor:pointer}
+    button.primary{background:#1d5e87;border-color:#4c9ccc}button.danger{background:#7f2933;border-color:#c76b75}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+    #skills{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.status{min-height:40px;color:#cbd5e1}#countdown{font-size:1.4rem;font-weight:800;color:#fbbf24}
+    .overlay{position:fixed;inset:0;z-index:10;background:#020617d9;display:grid;place-items:center;padding:16px}.overlay[hidden]{display:none}.dialog{width:min(100%,440px);background:#1e293b;border:1px solid #64748b;border-radius:16px;padding:20px;box-shadow:0 24px 80px #0009}.dialog h2{margin:0 0 8px}.dialog p{color:#cbd5e1;line-height:1.55}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.field{display:grid;gap:6px;margin:14px 0}.field select{min-height:44px;padding:8px;background:#0f172a;color:#f8fafc;border:1px solid #64748b;border-radius:8px;font:inherit}.field label{display:flex;gap:10px;align-items:center;min-height:44px}
+    .result h2{margin:0 0 8px}.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{padding:10px;border-radius:8px;background:#0f172a}.metric small{display:block;color:#94a3b8}.metric strong{display:block;margin-top:3px;font-size:1.1rem;overflow-wrap:anywhere}
+    .effects-simple .battlefield{box-shadow:none}.effects-standard .battlefield{box-shadow:0 0 12px #60a5fa33}.effects-full .battlefield{box-shadow:0 0 22px #60a5fa66;border-color:#60a5fa}.damage-demo{display:inline-block;color:#fca5a5;font-weight:800;margin-left:10px}
+    @media(min-width:760px){body{padding:20px}.battle-grid{grid-template-columns:1fr}.toolbar{justify-content:center}.panel{padding:16px}}
+  </style>
+</head>
+<body>
+<main id="app" class="effects-simple">
+  <div class="topbar"><div><div class="eyebrow">INFINITE CASTLE · ISOLATED PLAY PREVIEW</div><h1>普通民宅｜Wave 1 戰鬥</h1></div><div id="phase" class="phase" role="status">戰前準備</div></div>
+  <p class="note">使用現有 QA 戰鬥引擎與初始部署，可實際推進 Wave 1、使用可用技能、暫停及繼續。視覺設定及退出收據按分頁獨立保存；同分頁刷新保留資料但不恢復戰鬥，複製／新開分頁不共用。不會讀取或修改正式玩家存檔、資產或進度。</p>
+  <section class="panel" id="ready-panel">
+    <p>初始配置：魔法師學徒、聖騎士、封印師及魔導砲。戰鬥開始前有正式規格所列的 3 秒準備倒數。</p>
+    <button id="start" class="primary" type="button">開始 Wave 1</button>
+    <span id="countdown"></span>
+  </section>
+  <section id="battle-panel" hidden>
+    <section id="hud" aria-label="戰鬥資訊"></section>
+    <div class="battle-grid"><canvas id="field" class="battlefield" width="800" height="180" aria-label="戰場畫面"></canvas></div>
+    <div id="front-hp" class="status" aria-live="polite"></div>
+    <div class="toolbar" aria-label="戰鬥控制">
+      <button id="pause" class="primary" type="button">暫停</button>
+      <span id="damage-demo" class="damage-demo" hidden>傷害數字外觀預覽 −88</span>
+    </div>
+    <h2>主動技能</h2><div id="skills" aria-label="技能按鈕"></div>
+  </section>
+  <section id="result" class="result" hidden aria-live="polite"></section>
+  <div class="status" id="save-status" role="status">獨立 QA 存檔：準備就緒</div>
+  <details class="panel"><summary>QA 隔離資訊</summary><p>IndexedDB：InfiniteCastlePlayerPreview177。視覺設定及最近一次 QA 結算收據依分頁 ID 分開保存。同一分頁重新整理會保留設定與收據，但不恢復進行中的戰鬥；複製／新開分頁會取得不同識別，不讀取其他分頁資料。按下重置只刪除目前分頁的兩筆 QA 預覽資料，不影響其他分頁或正式玩家資料。</p><button id="reset-preview" type="button">重置／清除獨立 QA 存檔</button></details>
+</main>
+
+<section id="pause-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="dialog"><h2 id="pause-title">戰鬥已暫停</h2><p>戰鬥遊戲時間已凍結。可繼續、調整視覺設定，或退出本場戰鬥。</p><div class="actions"><button id="continue" class="primary" type="button">繼續戰鬥</button><button id="visual-settings" type="button">視覺設定</button><button id="request-exit" class="danger" type="button">退出戰鬥</button></div></div>
+</section>
+
+<section id="visual-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="visual-title">
+  <div class="dialog"><h2 id="visual-title">視覺設定</h2><p>設定立即套用並只保存於目前分頁的獨立 QA 預覽命名空間；其他分頁不共用。傷害數字初始值為測具示例，不代表正式遊戲預設。</p>
+    <div class="field"><label for="effects-level">特效品質</label><select id="effects-level"><option value="simple">簡化</option><option value="standard">標準</option><option value="full">完整</option></select></div>
+    <div class="field"><label><input id="damage-numbers" type="checkbox"> 顯示傷害數字示意</label></div>
+    <div class="actions"><button id="visual-close" class="primary" type="button">返回暫停選單</button></div>
+  </div>
+</section>
+
+<section id="exit-overlay" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="exit-title">
+  <div class="dialog"><h2 id="exit-title">確認退出戰鬥？</h2><p>退出後本場判敗、停止後續自動戰鬥，已合法取得的擊殺金幣保留。這次只會寫入 QA 預覽結算紀錄，不會發放到正式遊戲。</p><div class="actions"><button id="cancel-exit" class="primary" type="button">繼續留在暫停選單</button><button id="confirm-exit" class="danger" type="button">確認退出</button></div></div>
+</section>
+<script type="module" src="./battle-pause-shell.js?v=021771"></script>
+</body>
+</html>
